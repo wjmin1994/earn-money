@@ -1,0 +1,29 @@
+{
+  "title": "Orchard Drop",
+  "subtitle": "Juicy Fruit Merge Puzzle",
+  "shortDescription": "Drop, roll, and merge cute smiling fruits inside a sunlit wooden crate to grow the Golden Watermelon!",
+  "longDescription": "Welcome to Orchard Drop — a cozy, ultra-juicy physics fruit merge puzzle! Aim and drop smiling orchard fruits into your sunlit wooden crate. When two identical fruits touch, they pop into the next bigger tier with satisfying splashes, musical marimba combo chimes, and juicy chain reactions.\n\nStart with tiny Cherries and Strawberries, roll past Tangerines, Peaches, Coconuts, and Pineapples, and unlock the crowned Golden Watermelon. Stuck in a tight spot? Use Shake Crate, Juicy Slice, or Swap Fruit power-ups to save your run and chase a new high score!",
+  "howToPlay": "Move your mouse (or drag your finger) to aim, then click/release to drop the fruit. You can also play with Left/Right Arrow or A/D keys and Space to drop. Merge identical fruits to climb all 11 tiers — keep fruits below the dashed warning line!",
+  "controls": {
+    "desktop": "Mouse move + Click to drop (or A/D / Arrow Keys + Space)",
+    "mobile": "Drag to aim, release to drop"
+  },
+  "category": "Puzzle",
+  "tags": [
+    "merge",
+    "fruit",
+    "suika",
+    "physics",
+    "puzzle",
+    "casual",
+    "cozy",
+    "arcade",
+    "html5",
+    "mobile"
+  ],
+  "languages": ["English (No text required to play)"],
+  "assets": {
+    "cover16x9": "store-kit/cover-16x9.jpg",
+    "icon1x1": "store-kit/icon-1x1.jpg"
+  }
+}

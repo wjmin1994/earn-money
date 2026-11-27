@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Orchard Drop — Juicy Fruit Merge Puzzle</title>
+    <meta
+      name="description"
+      content="Drop, roll, and merge juicy smiling fruits inside a sunlit wooden orchard crate! Chain combos, use Shake & Slice power-ups, and grow the Golden Watermelon."
+    />
+    <meta name="theme-color" content="#FDE4B8" />
+    <!-- PLATFORM_SDK_HEAD -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true">
+      <div class="backdrop-sun"></div>
+      <div class="backdrop-hill backdrop-hill--back"></div>
+      <div class="backdrop-hill backdrop-hill--front"></div>
+    </div>
+
+    <main class="app-shell">
+      <!-- Mobile Compact Header -->
+      <header class="mobile-bar">
+        <div class="mobile-scores">
+          <div class="mobile-stat">
+            <span>Score</span>
+            <strong id="mobileScore">0</strong>
+          </div>
+          <div class="mobile-stat">
+            <span>Best</span>
+            <strong id="mobileBest">0</strong>
+          </div>
+        </div>
+        <div class="mobile-next">
+          <span class="mobile-next-label">Next</span>
+          <canvas id="mobileNextCanvas" width="76" height="76"></canvas>
+        </div>
+        <div class="mobile-icons">
+          <button id="mobileMuteBtn" class="icon-pill" type="button" aria-label="Toggle Sound">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+          </button>
+          <button id="mobileRestartBtn" class="icon-pill" type="button" aria-label="Restart Game">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Desktop Left Column: Brand + Scores + Fruit Evolution Ladder -->
+      <aside class="side-panel side-panel--left">
+        <div class="brand-header">
+          <h1 class="brand-title">ORCHARD DROP</h1>
+          <p class="brand-sub">Juicy Fruit Merge</p>
+        </div>
+
+        <section class="panel-card score-block" aria-label="Scoreboard">
+          <div class="stat-row">
+            <span class="stat-label">Score</span>
+            <span id="scoreValue" class="stat-value">0</span>
+          </div>
+          <div class="divider"></div>
+          <div class="stat-row">
+            <span class="stat-label">Best</span>
+            <span id="bestValue" class="stat-value stat-value--best">0</span>
+          </div>
+        </section>
+
+        <section class="panel-card evolution-card" aria-label="Fruit Evolution">
+          <div class="card-title">
+            <span>Evolution</span>
+            <span id="evoCount">5 / 11</span>
+          </div>
+          <div id="evolutionGrid" class="evolution-grid"></div>
+        </section>
+      </aside>
+
+      <!-- Center Hero: Wooden Fruit Crate -->
+      <section class="stage-wrap" aria-label="Game Stage">
+        <div id="crateFrame" class="crate-frame">
+          <div class="crate-inner">
+            <canvas id="gameCanvas" width="420" height="580"></canvas>
+            <div id="dropHint" class="drop-hint">Move &amp; Click to Drop</div>
+            <div id="sliceBanner" class="slice-banner hidden">
+              <span>Tap any fruit to slice</span>
+              <button id="sliceCancelBtn" class="slice-cancel" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Next Preview + Power-Ups + Controls -->
+      <aside class="side-panel side-panel--right">
+        <section class="panel-card next-card" aria-label="Next Fruit">
+          <div class="card-title" style="width: 100%; justify-content: center;">Next Fruit</div>
+          <div class="next-bubble">
+            <canvas id="nextCanvas" width="136" height="136"></canvas>
+          </div>
+          <div id="nextName" class="next-name">Cherry</div>
+        </section>
+
+        <section class="panel-card powerups-card" aria-label="Power-Ups">
+          <button id="btnShake" class="power-btn" type="button">
+            <span class="power-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 12h16"></path>
+                <path d="M7 8l-4 4 4 4"></path>
+                <path d="M17 8l4 4-4 4"></path>
+              </svg>
+            </span>
+            <span class="power-meta">
+              <span class="power-title">Shake Crate</span>
+              <span class="power-desc">Jiggle stuck fruits</span>
+            </span>
+            <span id="badgeShake" class="power-badge">1</span>
+          </button>
+
+          <button id="btnSlice" class="power-btn" type="button">
+            <span class="power-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="6" r="3"></circle>
+                <circle cx="6" cy="18" r="3"></circle>
+                <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+                <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+                <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+              </svg>
+            </span>
+            <span class="power-meta">
+              <span class="power-title">Juicy Slice</span>
+              <span class="power-desc">Remove 1 blocker</span>
+            </span>
+            <span id="badgeSlice" class="power-badge">1</span>
+          </button>
+
+          <button id="btnSwap" class="power-btn" type="button">
+            <span class="power-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="17 1 21 5 17 9"></polyline>
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                <polyline points="7 23 3 19 7 15"></polyline>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+              </svg>
+            </span>
+            <span class="power-meta">
+              <span class="power-title">Swap Fruit</span>
+              <span class="power-desc">Switch held &amp; next</span>
+            </span>
+            <span id="badgeSwap" class="power-badge">1</span>
+          </button>
+        </section>
+
+        <div class="utility-row">
+          <button id="muteBtn" class="util-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <span id="muteLabel">Sound</span>
+          </button>
+          <button id="restartBtn" class="util-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Reset</span>
+          </button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Game Over / Revive Modal -->
+    <div id="gameOverModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-card">
+        <div id="newBestRibbon" class="modal-ribbon hidden">New High Score!</div>
+        <h2 id="modalTitle" class="modal-title">Crate Full!</h2>
+
+        <div class="modal-scores">
+          <div class="modal-stat">
+            <div class="modal-stat-label">Score</div>
+            <div id="finalScore" class="modal-stat-val">0</div>
+          </div>
+          <div class="modal-stat">
+            <div class="modal-stat-label">Best</div>
+            <div id="finalBest" class="modal-stat-val">0</div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="reviveBtn" class="btn-revive" type="button">
+            <span>▶</span>
+            <span>2nd Chance · Clear Top</span>
+          </button>
+          <button id="playAgainBtn" class="btn-primary" type="button">Play Again</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

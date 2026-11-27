@@ -1,0 +1,12 @@
+{
+  "name": "earn-money-game-factory",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI-powered HTML5 mini-game factory for overseas web portals (itch.io, GameDistribution, CrazyGames, Cloudflare Pages) and WeChat/Douyin Mini Games.",
+  "scripts": {
+    "dev:orchard": "node games/orchard-drop/scripts/dev.mjs",
+    "pack:orchard": "node games/orchard-drop/scripts/pack.mjs",
+    "pack": "npm run pack:orchard"
+  }
+}
