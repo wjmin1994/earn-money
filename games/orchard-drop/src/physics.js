@@ -7,7 +7,7 @@
  * - Fair danger-line grace timer with smooth danger progress [0..1]
  */
 
-import { FRUITS } from './fruits.js';
+import { FRUITS, getLevelMaxTier, getLevelRadiusScale } from './fruits.js';
 
 export const JAR = {
   width: 420,
@@ -28,6 +28,8 @@ export class PhysicsWorld {
     this.restitution = 0.18;
     this.dangerGraceSec = 2.4;
     this.dangerY = JAR.dangerY;
+    this.maxTier = 10;
+    this.radiusScale = 1;
     this.maxDangerRatio = 0;
 
     this.onMerge = callbacks.onMerge || (() => {});
@@ -38,6 +40,7 @@ export class PhysicsWorld {
 
   /**
    * Apply compound +30% difficulty scaling per level: diff = 1.3^(level - 1)
+   * and unlock +1 top fruit tier per level with automatic proportional radius scaling.
    */
   setDifficulty(level = 1) {
     const diff = Math.pow(1.3, Math.max(0, level - 1));
@@ -45,6 +48,8 @@ export class PhysicsWorld {
     this.restitution = Math.min(0.38, 0.18 + (diff - 1) * 0.065);
     this.dangerGraceSec = Math.max(0.85, 2.4 / diff);
     this.dangerY = JAR.dangerY + Math.min(54, (level - 1) * 10);
+    this.maxTier = getLevelMaxTier(level);
+    this.radiusScale = getLevelRadiusScale(level);
   }
 
   reset() {
@@ -54,7 +59,7 @@ export class PhysicsWorld {
 
   spawnFruit(tier, x, y, options = {}) {
     const def = FRUITS[tier];
-    const r = def.radius;
+    const r = def.radius * this.radiusScale;
     const minX = JAR.wallPad + r;
     const maxX = JAR.width - JAR.wallPad - r;
     const clampedX = Math.max(minX, Math.min(maxX, x));
@@ -261,10 +266,10 @@ export class PhysicsWorld {
         const mx = (a.x + b.x) * 0.5;
         const my = (a.y + b.y) * 0.5;
 
-        if (a.tier >= FRUITS.length - 1) {
-          // Two Golden Watermelons => SUPER HARVEST!
+        if (a.tier >= this.maxTier) {
+          // Two top-tier fruits for the current level => SUPER HARVEST!
           this._nudgeNeighbors(mx, my, 175, 220);
-          this.onSuperHarvest(mx, my);
+          this.onSuperHarvest(mx, my, a.tier);
         } else {
           const nextTier = a.tier + 1;
           const merged = this.spawnFruit(nextTier, mx, my, {

@@ -8,7 +8,14 @@
  * - 分享好友 +1 复活机会、双西瓜超级丰收 +4,096、暂停、音乐/音效独立开关
  */
 
-const { FRUITS, pickRandomDropTier, bakeFruitSprites } = require('./fruits');
+const {
+  FRUITS,
+  getLevelMaxTier,
+  getLevelRadiusScale,
+  getScaledRadius,
+  pickRandomDropTier,
+  bakeFruitSprites,
+} = require('./fruits');
 const { PhysicsWorld, JAR } = require('./physics');
 const { EffectsManager } = require('./effects');
 const { SoundEngine } = require('./audio');
@@ -71,7 +78,7 @@ class WeChatOrchardDropApp {
 
     this.physics = new PhysicsWorld({
       onMerge: (body, tier, x, y) => this._handleMerge(body, tier, x, y),
-      onSuperHarvest: (x, y) => this._handleSuperHarvest(x, y),
+      onSuperHarvest: (x, y, tier) => this._handleSuperHarvest(x, y, tier),
       onCollide: (intensity) => this.sound.playThud(intensity),
       onDangerOverflow: () => this._triggerGameOver(),
     });
@@ -80,6 +87,8 @@ class WeChatOrchardDropApp {
     this.showTitle = true;
     this.showAgeModal = false;
     this.level = 1;
+    this.maxTier = getLevelMaxTier(1);
+    this.radiusScale = getLevelRadiusScale(1);
     this.stageScore = 0;
     this.stageTarget = getStageTarget(1);
     this.difficultyFactor = 1.0;
@@ -156,6 +165,8 @@ class WeChatOrchardDropApp {
 
   _applyLevelConfig(level) {
     this.level = level;
+    this.maxTier = getLevelMaxTier(level);
+    this.radiusScale = getLevelRadiusScale(level);
     this.stageTarget = getStageTarget(level);
     this.difficultyFactor = getDifficultyFactor(level);
     this.dropTimerMax = getLevelDropTimer(level);
@@ -208,7 +219,7 @@ class WeChatOrchardDropApp {
   }
 
   _clampAimX(x) {
-    const r = FRUITS[this.currentTier].radius;
+    const r = getScaledRadius(this.currentTier, this.level);
     this.aimX = Math.max(JAR.wallPad + r + 2, Math.min(JAR.width - JAR.wallPad - r - 2, x));
   }
 
@@ -433,7 +444,7 @@ class WeChatOrchardDropApp {
     this._addScore(pts);
 
     this.sound.playMerge(tier, this.comboCount);
-    this.effects.spawnMergeBurst(x, y, fruit.radius, fruit.juice, pts, this.comboCount);
+    this.effects.spawnMergeBurst(x, y, body.r, fruit.juice, pts, this.comboCount);
     this.effects.triggerShake(Math.min(10, 2.5 + tier * 0.65), 0.16);
     if (tier >= 5) this.platform.vibrateShort('light');
     if (tier >= 8) {
@@ -442,11 +453,13 @@ class WeChatOrchardDropApp {
     }
   }
 
-  _handleSuperHarvest(x, y) {
-    this._addScore(4096);
+  _handleSuperHarvest(x, y, tier = this.maxTier) {
+    const topFruit = FRUITS[tier] || FRUITS[this.maxTier];
+    const bonus = topFruit.score * 2;
+    this._addScore(bonus);
     this.sound.playFanfare();
     this.platform.vibrateShort('medium');
-    this.effects.spawnCelebration(x, y, '超级大丰收 +4096!');
+    this.effects.spawnCelebration(x, y, `超级大丰收 +${bonus.toLocaleString()}!`);
     this.effects.triggerShake(13, 0.4);
   }
 
@@ -502,11 +515,17 @@ class WeChatOrchardDropApp {
       swap: Math.max(1, this.freeCharges.swap),
     };
 
+    const prevMax = this.maxTier;
     this._applyLevelConfig(this.level + 1);
     this.currentTier = pickRandomDropTier(this.level);
     this.nextTier = pickRandomDropTier(this.level);
     this.aimX = JAR.width * 0.5;
-    this._showToast(`第 ${this.level} 关开始 · 难度 ${this.difficultyFactor.toFixed(1)}×`);
+    const unlocked = this.maxTier > prevMax ? FRUITS[this.maxTier] : null;
+    this._showToast(
+      unlocked
+        ? `第 ${this.level} 关 · 解锁新水果「${unlocked.name}」！`
+        : `第 ${this.level} 关开始 · 难度 ${this.difficultyFactor.toFixed(1)}×`
+    );
   }
 
   async _handleShareBonus(reviveNow = false) {

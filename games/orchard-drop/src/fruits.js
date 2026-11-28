@@ -125,9 +125,122 @@ export const FRUITS = [
     juice: '#FF4F64',
     dropWeight: 0,
   },
+  {
+    id: 11,
+    name: 'Golden Pumpkin',
+    radius: 114,
+    score: 4096,
+    color: '#F07B19',
+    light: '#FFD07A',
+    dark: '#9C3E00',
+    juice: '#FFAE38',
+    dropWeight: 0,
+  },
+  {
+    id: 12,
+    name: 'Dragon Fruit',
+    radius: 118,
+    score: 8192,
+    color: '#E52E7A',
+    light: '#FF85BA',
+    dark: '#8C0E45',
+    juice: '#FF549E',
+    dropWeight: 0,
+  },
+  {
+    id: 13,
+    name: 'King Durian',
+    radius: 122,
+    score: 16384,
+    color: '#B5B024',
+    light: '#E8E36B',
+    dark: '#69660B',
+    juice: '#F5E76E',
+    dropWeight: 0,
+  },
+  {
+    id: 14,
+    name: 'Starlight Melon',
+    radius: 126,
+    score: 32768,
+    color: '#3B64CC',
+    light: '#8EB8FF',
+    dark: '#1B3178',
+    juice: '#74A9FF',
+    dropWeight: 0,
+  },
+  {
+    id: 15,
+    name: 'Royal Mango',
+    radius: 130,
+    score: 65536,
+    color: '#F24C27',
+    light: '#FFD45E',
+    dark: '#9B1C08',
+    juice: '#FF9A3C',
+    dropWeight: 0,
+  },
+  {
+    id: 16,
+    name: 'Jade Starfruit',
+    radius: 134,
+    score: 131072,
+    color: '#1AA87A',
+    light: '#7CF2C6',
+    dark: '#0A5E42',
+    juice: '#5AE3B2',
+    dropWeight: 0,
+  },
+  {
+    id: 17,
+    name: 'Ruby Pomegranate',
+    radius: 138,
+    score: 262144,
+    color: '#B5163B',
+    light: '#FF6B8A',
+    dark: '#5E051A',
+    juice: '#E82E58',
+    dropWeight: 0,
+  },
+  {
+    id: 18,
+    name: 'Crystal Pear',
+    radius: 142,
+    score: 524288,
+    color: '#4BBCE0',
+    light: '#D9F8FF',
+    dark: '#196C8C',
+    juice: '#9EEAFF',
+    dropWeight: 0,
+  },
+  {
+    id: 19,
+    name: 'Rainbow Orchard',
+    radius: 146,
+    score: 1048576,
+    color: '#FF70A6',
+    light: '#FFF38A',
+    dark: '#5B3CC4',
+    juice: '#FFCA3A',
+    dropWeight: 0,
+  },
 ];
 
 export const MAX_DROP_TIER = 4; // Level 1 drops Cherry .. Lemon
+export const BASE_MAX_TIER = 10; // Level 1 caps at Watermelon (11 fruits); each level unlocks +1 new fruit up to 20!
+
+export function getLevelMaxTier(level = 1) {
+  return Math.min(FRUITS.length - 1, BASE_MAX_TIER + Math.max(0, level - 1));
+}
+
+export function getLevelRadiusScale(level = 1) {
+  const topR = FRUITS[getLevelMaxTier(level)].radius;
+  return Math.min(1, 112 / topR);
+}
+
+export function getScaledRadius(tier, level = 1) {
+  return FRUITS[tier].radius * getLevelRadiusScale(level);
+}
 
 export function pickRandomDropTier(level = 1) {
   // Level 1: Tiers 0..4; Level 2-3: unlock Tier 5 (Green Apple); Level 4+: unlock Tier 6 (Peach)
@@ -319,6 +432,95 @@ function drawFruitBase(ctx, fruit, cx, cy, r) {
       );
       ctx.stroke();
     }
+  } else if (fruit.id === 11) {
+    // Golden Pumpkin ribbed vertical grooves
+    ctx.strokeStyle = 'rgba(156, 62, 0, 0.36)';
+    ctx.lineWidth = r * 0.06;
+    for (const rx of [-0.55, -0.25, 0.25, 0.55]) {
+      ctx.beginPath();
+      ctx.ellipse(rx * r * 0.6, 0, Math.abs(rx) * r * 0.72, r * 1.02, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (fruit.id === 12) {
+    // Dragon Fruit magenta glow & lime flame-tip scales
+    ctx.fillStyle = '#8BE041';
+    for (const [sx, sy, rot] of [[-0.58, -0.25, -0.5], [0.58, -0.25, 0.5], [-0.5, 0.35, -0.8], [0.5, 0.35, 0.8], [0, -0.62, 0]]) {
+      ctx.save();
+      ctx.translate(sx * r, sy * r);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.09, r * 0.07);
+      ctx.quadraticCurveTo(0, -r * 0.16, r * 0.09, r * 0.07);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (fruit.id === 13) {
+    // King Durian golden diamond facets
+    ctx.strokeStyle = 'rgba(105, 102, 11, 0.38)';
+    ctx.lineWidth = 2.6;
+    const step = r * 0.28;
+    for (let o = -r * 2; o <= r * 2; o += step) {
+      ctx.beginPath(); ctx.moveTo(o - r, -r); ctx.lineTo(o + r, r); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(o + r, -r); ctx.lineTo(o - r, r); ctx.stroke();
+    }
+  } else if (fruit.id === 14) {
+    // Starlight Melon midnight indigo sky with twinkling gold stars
+    ctx.fillStyle = '#FFE87A';
+    for (const [sx, sy, sr] of [[-0.45, -0.42, 4.5], [0.46, -0.35, 5], [-0.52, 0.28, 3.8], [0.48, 0.36, 4.2], [0, -0.58, 5.2], [0.14, 0.52, 3.5]]) {
+      ctx.beginPath(); ctx.arc(sx * r, sy * r, sr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(190, 220, 255, 0.26)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+  } else if (fruit.id === 15) {
+    // Royal Mango fiery sunrise golden glow
+    const mg = ctx.createLinearGradient(-r, -r, r, r);
+    mg.addColorStop(0, 'rgba(255, 232, 95, 0.7)');
+    mg.addColorStop(0.55, 'rgba(255, 110, 40, 0.12)');
+    mg.addColorStop(1, 'rgba(180, 20, 10, 0.45)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+  } else if (fruit.id === 16) {
+    // Jade Starfruit radial crystalline star facets
+    ctx.strokeStyle = 'rgba(220, 255, 240, 0.48)';
+    ctx.lineWidth = 3.2;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke();
+    }
+  } else if (fruit.id === 17) {
+    // Ruby Pomegranate jewel shimmer dots
+    ctx.fillStyle = 'rgba(255, 180, 200, 0.48)';
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, 5.2, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (fruit.id === 18) {
+    // Crystal Pear frosted snowflake sparkles
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
+    ctx.lineWidth = 2.4;
+    for (const [sx, sy, sz] of [[-0.44, -0.34, 10], [0.46, -0.22, 9], [0, 0.52, 8]]) {
+      const px = sx * r, py = sy * r;
+      ctx.beginPath();
+      ctx.moveTo(px - sz, py); ctx.lineTo(px + sz, py);
+      ctx.moveTo(px, py - sz); ctx.lineTo(px, py + sz);
+      ctx.stroke();
+    }
+  } else if (fruit.id === 19) {
+    // Rainbow Orchard mythic prismatic spectrum
+    const rg = ctx.createLinearGradient(-r, -r, r, r);
+    rg.addColorStop(0, '#FF595E');
+    rg.addColorStop(0.22, '#FFCA3A');
+    rg.addColorStop(0.45, '#8AC926');
+    rg.addColorStop(0.7, '#1982C4');
+    rg.addColorStop(1, '#9B5DE5');
+    ctx.fillStyle = rg;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    for (const [sx, sy] of [[-0.45, -0.45], [0.48, -0.38], [-0.48, 0.36], [0.44, 0.44]]) {
+      ctx.beginPath(); ctx.arc(sx * r, sy * r, 5, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
   // Rim bounce light at bottom-right
@@ -348,8 +550,8 @@ function drawFruitBase(ctx, fruit, cx, cy, r) {
   ctx.lineWidth = Math.max(1.8, Math.min(3.2, r * 0.045));
   ctx.stroke();
 
-  // Toppers (stems, leafy crowns, golden crown for Watermelon!)
-  if (fruit.id === 0 || fruit.id === 5) {
+  // Toppers (stems, leafy crowns, golden crown for Watermelon & legendary fruits!)
+  if (fruit.id === 0 || fruit.id === 5 || fruit.id === 18) {
     // Stem + single fresh leaf
     ctx.strokeStyle = '#6B3E26';
     ctx.lineWidth = Math.max(2, r * 0.08);
@@ -360,21 +562,31 @@ function drawFruitBase(ctx, fruit, cx, cy, r) {
     ctx.stroke();
 
     drawLeaf(ctx, r * 0.04, -r * 0.96, r * 0.34, -0.45);
-  } else if (fruit.id === 1) {
-    // Strawberry leafy calyx
+  } else if (fruit.id === 1 || fruit.id === 12) {
+    // Leafy flame calyx
     for (let i = -2; i <= 2; i++) {
       drawLeaf(ctx, i * r * 0.14, -r * 0.88, r * 0.28, -Math.PI / 2 + i * 0.45);
     }
-  } else if (fruit.id === 3 || fruit.id === 4 || fruit.id === 6 || fruit.id === 8) {
+  } else if (fruit.id === 3 || fruit.id === 4 || fruit.id === 6 || fruit.id === 8 || fruit.id === 15) {
     // Single cheerful orchard leaf
     drawLeaf(ctx, r * 0.1, -r * 0.92, r * 0.28, -0.5);
-  } else if (fruit.id === 9) {
-    // Pineapple leafy crown
+  } else if (fruit.id === 9 || fruit.id === 13 || fruit.id === 16) {
+    // Leafy/spiky royal crown
     for (let i = -2; i <= 2; i++) {
       drawLeaf(ctx, i * r * 0.13, -r * 0.92, r * (0.34 - Math.abs(i) * 0.04), -Math.PI / 2 + i * 0.35);
     }
-  } else if (fruit.id === 10) {
-    // Golden Watermelon Crown!!
+  } else if (fruit.id === 11) {
+    // Curled Golden Pumpkin stem
+    ctx.strokeStyle = '#4B7A27';
+    ctx.lineWidth = r * 0.09;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.92);
+    ctx.quadraticCurveTo(-r * 0.08, -r * 1.18, r * 0.14, -r * 1.22);
+    ctx.stroke();
+    drawLeaf(ctx, r * 0.06, -r * 0.98, r * 0.26, -0.35);
+  } else if (fruit.id === 10 || fruit.id === 14 || fruit.id === 17 || fruit.id === 19) {
+    // Royal Golden Crown for Watermelon & Mythic Legend Tiers!
     ctx.save();
     ctx.translate(0, -r * 0.95);
     ctx.beginPath();
@@ -398,8 +610,7 @@ function drawFruitBase(ctx, fruit, cx, cy, r) {
     ctx.lineJoin = 'round';
     ctx.stroke();
 
-    // Emerald crown gem
-    ctx.fillStyle = '#2ECC71';
+    ctx.fillStyle = fruit.id === 19 ? '#FF4757' : fruit.id === 14 ? '#5CE1E6' : '#2ECC71';
     ctx.beginPath();
     ctx.arc(0, -r * 0.08, r * 0.055, 0, Math.PI * 2);
     ctx.fill();

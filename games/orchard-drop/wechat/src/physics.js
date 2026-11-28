@@ -2,7 +2,7 @@
  * 果园落果 — 8 子步 2D 圆形刚体物理引擎（微信小游戏 CommonJS 版）
  */
 
-const { FRUITS } = require('./fruits');
+const { FRUITS, getLevelMaxTier, getLevelRadiusScale } = require('./fruits');
 
 const JAR = {
   width: 420,
@@ -23,6 +23,8 @@ class PhysicsWorld {
     this.restitution = 0.18;
     this.dangerGraceSec = 2.4;
     this.dangerY = JAR.dangerY;
+    this.maxTier = 10;
+    this.radiusScale = 1;
     this.maxDangerRatio = 0;
 
     this.onMerge = callbacks.onMerge || (() => {});
@@ -32,7 +34,7 @@ class PhysicsWorld {
   }
 
   /**
-   * 每过一关复利 +30% 难度缩放：diff = 1.3^(level - 1)
+   * 每过一关复利 +30% 难度缩放：diff = 1.3^(level - 1)，同时每关解锁 +1 顶层水果并自适应缩放半径
    */
   setDifficulty(level = 1) {
     const diff = Math.pow(1.3, Math.max(0, level - 1));
@@ -40,6 +42,8 @@ class PhysicsWorld {
     this.restitution = Math.min(0.38, 0.18 + (diff - 1) * 0.065);
     this.dangerGraceSec = Math.max(0.85, 2.4 / diff);
     this.dangerY = JAR.dangerY + Math.min(54, (level - 1) * 10);
+    this.maxTier = getLevelMaxTier(level);
+    this.radiusScale = getLevelRadiusScale(level);
   }
 
   reset() {
@@ -49,7 +53,7 @@ class PhysicsWorld {
 
   spawnFruit(tier, x, y, options = {}) {
     const def = FRUITS[tier];
-    const r = def.radius;
+    const r = def.radius * this.radiusScale;
     const minX = JAR.wallPad + r;
     const maxX = JAR.width - JAR.wallPad - r;
     const clampedX = Math.max(minX, Math.min(maxX, x));
@@ -272,8 +276,8 @@ class PhysicsWorld {
         const mx = (a.x + b.x) * 0.5;
         const my = (a.y + b.y) * 0.5;
 
-        if (a.tier >= FRUITS.length - 1) {
-          this.onSuperHarvest(mx, my);
+        if (a.tier >= this.maxTier) {
+          this.onSuperHarvest(mx, my, a.tier);
         } else {
           const nextTier = a.tier + 1;
           const merged = this.spawnFruit(nextTier, mx, my, {

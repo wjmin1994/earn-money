@@ -14,9 +14,32 @@ const FRUITS = [
   { id: 8, name: '甜瓜', radius: 84, score: 512, color: '#8CD47E', light: '#CEF2BE', dark: '#4D9445', juice: '#A7E899', dropWeight: 0 },
   { id: 9, name: '菠萝', radius: 96, score: 1024, color: '#F4AE1D', light: '#FFE073', dark: '#B56B00', juice: '#FFD147', dropWeight: 0 },
   { id: 10, name: '大西瓜', radius: 110, score: 2048, color: '#2E9E47', light: '#76DB78', dark: '#145C27', juice: '#FF4F64', dropWeight: 0 },
+  { id: 11, name: '黄金南瓜', radius: 114, score: 4096, color: '#F07B19', light: '#FFD07A', dark: '#9C3E00', juice: '#FFAE38', dropWeight: 0 },
+  { id: 12, name: '红心火龙果', radius: 118, score: 8192, color: '#E52E7A', light: '#FF85BA', dark: '#8C0E45', juice: '#FF549E', dropWeight: 0 },
+  { id: 13, name: '榴莲之王', radius: 122, score: 16384, color: '#B5B024', light: '#E8E36B', dark: '#69660B', juice: '#F5E76E', dropWeight: 0 },
+  { id: 14, name: '星空哈密瓜', radius: 126, score: 32768, color: '#3B64CC', light: '#8EB8FF', dark: '#1B3178', juice: '#74A9FF', dropWeight: 0 },
+  { id: 15, name: '皇冠芒果', radius: 130, score: 65536, color: '#F24C27', light: '#FFD45E', dark: '#9B1C08', juice: '#FF9A3C', dropWeight: 0 },
+  { id: 16, name: '翡翠杨桃', radius: 134, score: 131072, color: '#1AA87A', light: '#7CF2C6', dark: '#0A5E42', juice: '#5AE3B2', dropWeight: 0 },
+  { id: 17, name: '红宝石榴', radius: 138, score: 262144, color: '#B5163B', light: '#FF6B8A', dark: '#5E051A', juice: '#E82E58', dropWeight: 0 },
+  { id: 18, name: '冰晶雪梨', radius: 142, score: 524288, color: '#4BBCE0', light: '#D9F8FF', dark: '#196C8C', juice: '#9EEAFF', dropWeight: 0 },
+  { id: 19, name: '彩虹神果', radius: 146, score: 1048576, color: '#FF70A6', light: '#FFF38A', dark: '#5B3CC4', juice: '#FFCA3A', dropWeight: 0 },
 ];
 
 const MAX_DROP_TIER = 4;
+const BASE_MAX_TIER = 10;
+
+function getLevelMaxTier(level = 1) {
+  return Math.min(FRUITS.length - 1, BASE_MAX_TIER + Math.max(0, level - 1));
+}
+
+function getLevelRadiusScale(level = 1) {
+  const topR = FRUITS[getLevelMaxTier(level)].radius;
+  return Math.min(1, 112 / topR);
+}
+
+function getScaledRadius(tier, level = 1) {
+  return FRUITS[tier].radius * getLevelRadiusScale(level);
+}
 
 /**
  * 随关卡提升动态扩大掉落池（Lv.2+ 解锁青苹果，Lv.4+ 解锁蜜桃）并提升中高阶水果权重
@@ -278,11 +301,125 @@ function drawFruitDecorations(ctx, fruit) {
     ctx.arc(0, -9, 4.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  } else if (fruit.id === 11) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = 'rgba(156, 62, 0, 0.36)'; ctx.lineWidth = r * 0.06;
+    for (const rx of [-0.55, -0.25, 0.25, 0.55]) {
+      ctx.beginPath(); ctx.ellipse(rx * r * 0.6, 0, Math.abs(rx) * r * 0.72, r * 1.02, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#4B7A27'; ctx.lineWidth = r * 0.085; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -r + 4); ctx.quadraticCurveTo(-8, -r - 16, 12, -r - 20); ctx.stroke();
+    drawLeaf(ctx, 5, -r - 2, 22, -0.35);
+  } else if (fruit.id === 12) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#8BE041';
+    for (const [sx, sy, rot] of [[-0.58, -0.25, -0.5], [0.58, -0.25, 0.5], [-0.5, 0.35, -0.8], [0.5, 0.35, 0.8], [0, -0.62, 0]]) {
+      ctx.save(); ctx.translate(sx * r, sy * r); ctx.rotate(rot);
+      ctx.beginPath(); ctx.moveTo(-r * 0.09, r * 0.07); ctx.quadraticCurveTo(0, -r * 0.16, r * 0.09, r * 0.07); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+    for (let i = -2; i <= 2; i++) drawLeaf(ctx, i * r * 0.14, -r * 0.9, r * 0.26, -Math.PI / 2 + i * 0.45);
+  } else if (fruit.id === 13) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = 'rgba(105, 102, 11, 0.38)'; ctx.lineWidth = 2.6;
+    const step = r * 0.28;
+    for (let o = -r * 2; o <= r * 2; o += step) {
+      ctx.beginPath(); ctx.moveTo(o - r, -r); ctx.lineTo(o + r, r); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(o + r, -r); ctx.lineTo(o - r, r); ctx.stroke();
+    }
+    ctx.restore();
+    for (let i = -2; i <= 2; i++) drawLeaf(ctx, i * r * 0.13, -r * 0.92, r * 0.3, -Math.PI / 2 + i * 0.35);
+  } else if (fruit.id === 14) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#FFE87A';
+    for (const [sx, sy, sr] of [[-0.45, -0.42, 4.5], [0.46, -0.35, 5], [-0.52, 0.28, 3.8], [0.48, 0.36, 4.2], [0, -0.58, 5.2], [0.14, 0.52, 3.5]]) {
+      ctx.beginPath(); ctx.arc(sx * r, sy * r, sr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(190, 220, 255, 0.28)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    drawRoyalCrown(ctx, r, '#5CE1E6');
+  } else if (fruit.id === 15) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    const mg = ctx.createLinearGradient(-r, -r, r, r);
+    mg.addColorStop(0, 'rgba(255, 232, 95, 0.7)');
+    mg.addColorStop(0.55, 'rgba(255, 110, 40, 0.12)');
+    mg.addColorStop(1, 'rgba(180, 20, 10, 0.45)');
+    ctx.fillStyle = mg; ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+    drawLeaf(ctx, 4, -r - 1, 28, -0.45);
+  } else if (fruit.id === 16) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = 'rgba(220, 255, 240, 0.48)'; ctx.lineWidth = 3.2;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke();
+    }
+    ctx.restore();
+    for (let i = -2; i <= 2; i++) drawLeaf(ctx, i * r * 0.13, -r * 0.92, r * 0.28, -Math.PI / 2 + i * 0.35);
+  } else if (fruit.id === 17) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = 'rgba(255, 180, 200, 0.48)';
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, 5.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    drawRoyalCrown(ctx, r, '#FF4757');
+  } else if (fruit.id === 18) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)'; ctx.lineWidth = 2.4;
+    for (const [sx, sy, sz] of [[-0.44, -0.34, 10], [0.46, -0.22, 9], [0, 0.52, 8]]) {
+      const px = sx * r, py = sy * r;
+      ctx.beginPath(); ctx.moveTo(px - sz, py); ctx.lineTo(px + sz, py); ctx.moveTo(px, py - sz); ctx.lineTo(px, py + sz); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#5B3418'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -r + 5); ctx.quadraticCurveTo(6, -r - 14, 14, -r - 18); ctx.stroke();
+    drawLeaf(ctx, 4, -r - 4, 24, -0.4);
+  } else if (fruit.id === 19) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.clip();
+    const rg = ctx.createLinearGradient(-r, -r, r, r);
+    rg.addColorStop(0, '#FF595E'); rg.addColorStop(0.22, '#FFCA3A');
+    rg.addColorStop(0.45, '#8AC926'); rg.addColorStop(0.7, '#1982C4'); rg.addColorStop(1, '#9B5DE5');
+    ctx.fillStyle = rg; ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+    for (const [sx, sy] of [[-0.45, -0.45], [0.48, -0.38], [-0.48, 0.36], [0.44, 0.44]]) {
+      ctx.beginPath(); ctx.arc(sx * r, sy * r, 5.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    drawRoyalCrown(ctx, r, '#FF4757');
   }
 }
 
+function drawRoyalCrown(ctx, r, gemColor) {
+  ctx.save();
+  ctx.translate(0, -r + 6);
+  ctx.beginPath();
+  ctx.moveTo(-28, 0); ctx.lineTo(-32, -26); ctx.lineTo(-13, -13); ctx.lineTo(0, -34);
+  ctx.lineTo(13, -13); ctx.lineTo(32, -26); ctx.lineTo(28, 0); ctx.closePath();
+  const cg = ctx.createLinearGradient(0, -34, 0, 0);
+  cg.addColorStop(0, '#FFF08A'); cg.addColorStop(0.5, '#F5B922'); cg.addColorStop(1, '#D48400');
+  ctx.fillStyle = cg; ctx.fill();
+  ctx.strokeStyle = '#8F5100'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.fillStyle = gemColor;
+  ctx.beginPath(); ctx.arc(0, -9, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 /**
- * 离屏预烘焙所有 11 级水果图元（传入平台 createOffscreenCanvas 工厂，支持 wx.createCanvas）
+ * 离屏预烘焙全部 20 级水果图元（传入平台 createOffscreenCanvas 工厂，支持 wx.createCanvas）
  */
 function bakeFruitSprites(createOffscreenCanvas) {
   const sprites = [];
@@ -403,6 +540,10 @@ function drawFruitFace(ctx, r, mood = 'idle', blinking = false) {
 module.exports = {
   FRUITS,
   MAX_DROP_TIER,
+  BASE_MAX_TIER,
+  getLevelMaxTier,
+  getLevelRadiusScale,
+  getScaledRadius,
   pickRandomDropTier,
   bakeFruitSprites,
   drawFruitFace,

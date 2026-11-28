@@ -282,6 +282,10 @@ body[data-level-theme="4"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
   align-content: start;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .evo-item {

@@ -3,7 +3,16 @@
  */
 
 import { PlatformSDK } from '../../../packages/platform-sdk/src/index.js';
-import { FRUITS, MAX_DROP_TIER, pickRandomDropTier, bakeFruitSprites, drawFruitFace } from './fruits.js';
+import {
+  FRUITS,
+  MAX_DROP_TIER,
+  getLevelMaxTier,
+  getLevelRadiusScale,
+  getScaledRadius,
+  pickRandomDropTier,
+  bakeFruitSprites,
+  drawFruitFace,
+} from './fruits.js';
 import { SoundEngine } from './audio.js';
 import { PhysicsWorld, JAR } from './physics.js';
 import { EffectsManager } from './effects.js';
@@ -75,13 +84,15 @@ class OrchardDropGame {
 
     this.physics = new PhysicsWorld({
       onMerge: (body, tier, x, y) => this.handleMerge(body, tier, x, y),
-      onSuperHarvest: (x, y) => this.handleSuperHarvest(x, y),
+      onSuperHarvest: (x, y, tier) => this.handleSuperHarvest(x, y, tier),
       onCollide: (intensity) => this.sound.playThud(intensity),
       onDangerOverflow: () => this.triggerGameOver(),
     });
 
     // Game & Level progression state
     this.level = 1;
+    this.maxTier = getLevelMaxTier(1);
+    this.radiusScale = getLevelRadiusScale(1);
     this.stageScore = 0;
     this.stageTarget = getStageTarget(1);
     this.difficultyFactor = 1.0;
@@ -214,9 +225,9 @@ class OrchardDropGame {
     this.evoEls = [];
     this.ui.evolutionGrid.innerHTML = '';
 
-    FRUITS.forEach((fruit, idx) => {
+    FRUITS.slice(0, this.maxTier + 1).forEach((fruit, idx) => {
       const item = document.createElement('div');
-      item.className = 'evo-item ' + (idx <= MAX_DROP_TIER ? 'unlocked' : 'locked');
+      item.className = 'evo-item ' + (this.unlockedTiers.has(idx) ? 'unlocked' : 'locked');
 
       const c = document.createElement('canvas');
       c.width = 68;
@@ -268,7 +279,7 @@ class OrchardDropGame {
     };
 
     const updateAim = (x) => {
-      const r = FRUITS[this.currentTier].radius;
+      const r = getScaledRadius(this.currentTier, this.level);
       const minX = JAR.wallPad + r + 2;
       const maxX = JAR.width - JAR.wallPad - r - 2;
       this.aimX = Math.max(minX, Math.min(maxX, x));
@@ -468,6 +479,8 @@ class OrchardDropGame {
 
   _applyLevelConfig(level) {
     this.level = level;
+    this.maxTier = getLevelMaxTier(level);
+    this.radiusScale = getLevelRadiusScale(level);
     this.stageTarget = getStageTarget(level);
     this.difficultyFactor = getDifficultyFactor(level);
     this.dropTimerMax = getLevelDropTimer(level);
@@ -482,6 +495,10 @@ class OrchardDropGame {
 
     if (level >= 2) this.unlockedTiers.add(5);
     if (level >= 4) this.unlockedTiers.add(6);
+
+    if (this.evoEls.length !== this.maxTier + 1) {
+      this._buildEvolutionLadder();
+    }
 
     this._resetDropTimer();
     this._syncLevelUI();
@@ -561,7 +578,7 @@ class OrchardDropGame {
     this.dropCooldown = Math.max(0.28, 0.42 / Math.sqrt(this.difficultyFactor));
     this._resetDropTimer();
 
-    const r = FRUITS[this.currentTier].radius;
+    const r = getScaledRadius(this.currentTier, this.level);
     this.aimX = Math.max(JAR.wallPad + r + 2, Math.min(JAR.width - JAR.wallPad - r - 2, this.aimX));
 
     this._syncNextPreview();
@@ -577,7 +594,7 @@ class OrchardDropGame {
     this._addScore(pts);
 
     this.sound.playMerge(tier, this.comboCount);
-    this.effects.spawnMergeBurst(x, y, fruit.radius, fruit.juice, pts, this.comboCount);
+    this.effects.spawnMergeBurst(x, y, body.r, fruit.juice, pts, this.comboCount);
     this.effects.triggerShake(Math.min(10, 2.5 + tier * 0.65), 0.16);
 
     if (!this.unlockedTiers.has(tier)) {
@@ -591,10 +608,12 @@ class OrchardDropGame {
     }
   }
 
-  handleSuperHarvest(x, y) {
-    this._addScore(4096);
+  handleSuperHarvest(x, y, tier = this.maxTier) {
+    const topFruit = FRUITS[tier] || FRUITS[this.maxTier];
+    const bonus = topFruit.score * 2;
+    this._addScore(bonus);
     this.sound.playFanfare();
-    this.effects.spawnCelebration(x, y, 'SUPER HARVEST +4096!');
+    this.effects.spawnCelebration(x, y, `SUPER HARVEST +${bonus.toLocaleString()}!`);
     this.effects.triggerShake(13, 0.4);
     this.sdk.happytime();
   }
@@ -631,11 +650,16 @@ class OrchardDropGame {
     const nextGoal = getStageTarget(nextLv);
     const nextDiff = getDifficultyFactor(nextLv);
     const nextTimer = getLevelDropTimer(nextLv);
+    const nextMaxTier = getLevelMaxTier(nextLv);
+    const newFruit = nextMaxTier > this.maxTier ? FRUITS[nextMaxTier] : null;
+    const fruitNote = newFruit
+      ? `New Fruit: ${newFruit.name} (+${newFruit.score.toLocaleString()}) · `
+      : '';
 
     this.ui.levelClearTitle.textContent = `Level ${this.level} Cleared!`;
     this.ui.lcTotalScore.textContent = this.score.toLocaleString();
     this.ui.lcNextGoal.textContent = nextGoal.toLocaleString();
-    this.ui.lcDiffNote.innerHTML = `<strong>Level ${nextLv} · Difficulty +30% (${nextDiff.toFixed(1)}×)</strong><span>Timer ${nextTimer}s · Power-Ups &amp; Ad Revive Refilled!</span>`;
+    this.ui.lcDiffNote.innerHTML = `<strong>Level ${nextLv} · Difficulty +30% (${nextDiff.toFixed(1)}×)</strong><span>${fruitNote}Timer ${nextTimer}s · Power-Ups &amp; Ad Revive Refilled!</span>`;
     this.ui.nextLevelBtn.textContent = `Enter Level ${nextLv} ▶`;
 
     setTimeout(() => {
@@ -665,6 +689,7 @@ class OrchardDropGame {
       swap: Math.max(1, this.freeCharges.swap),
     };
 
+    const prevMax = this.maxTier;
     this._applyLevelConfig(this.level + 1);
     this.currentTier = pickRandomDropTier(this.level);
     this.nextTier = pickRandomDropTier(this.level);
@@ -675,7 +700,12 @@ class OrchardDropGame {
     this._syncNextPreview();
     this._syncPowerUpBadges();
     this._syncEvolutionLadder();
-    this._showToast(`Level ${this.level} Started · Difficulty ${this.difficultyFactor.toFixed(1)}×!`);
+    const unlockedNew = this.maxTier > prevMax ? FRUITS[this.maxTier] : null;
+    this._showToast(
+      unlockedNew
+        ? `Level ${this.level} · New Fruit: ${unlockedNew.name}!`
+        : `Level ${this.level} Started · Difficulty ${this.difficultyFactor.toFixed(1)}×!`
+    );
     this.sdk.gameplayStart();
   }
 
@@ -755,7 +785,7 @@ class OrchardDropGame {
       const tmp = this.currentTier;
       this.currentTier = this.nextTier;
       this.nextTier = tmp === this.currentTier ? pickRandomDropTier(this.level) : tmp;
-      const r = FRUITS[this.currentTier].radius;
+      const r = getScaledRadius(this.currentTier, this.level);
       this.aimX = Math.max(JAR.wallPad + r + 2, Math.min(JAR.width - JAR.wallPad - r - 2, this.aimX));
       // Give a fair buffer above red warning threshold when swapping late
       if (this.dropTimer < this.dropWarnAt) {
@@ -916,7 +946,12 @@ class OrchardDropGame {
   }
 
   _syncEvolutionLadder(justUnlockedTier = -1) {
-    this.ui.evoCount.textContent = `${this.unlockedTiers.size} / ${FRUITS.length}`;
+    const activeTotal = this.maxTier + 1;
+    let unlockedInStage = 0;
+    for (let i = 0; i < activeTotal; i++) {
+      if (this.unlockedTiers.has(i)) unlockedInStage += 1;
+    }
+    this.ui.evoCount.textContent = `${unlockedInStage} / ${activeTotal}`;
     this.evoEls.forEach((el, idx) => {
       const unlocked = this.unlockedTiers.has(idx);
       el.classList.toggle('unlocked', unlocked);
@@ -955,7 +990,7 @@ class OrchardDropGame {
         const moveSpeed = 320;
         if (this.keysDown.left) this.aimX -= moveSpeed * rawDt;
         if (this.keysDown.right) this.aimX += moveSpeed * rawDt;
-        const r = FRUITS[this.currentTier].radius;
+        const r = getScaledRadius(this.currentTier, this.level);
         this.aimX = Math.max(JAR.wallPad + r + 2, Math.min(JAR.width - JAR.wallPad - r - 2, this.aimX));
 
         if (this.dropCooldown > 0) this.dropCooldown = Math.max(0, this.dropCooldown - rawDt);
@@ -1159,8 +1194,9 @@ class OrchardDropGame {
 
     // Aim drop guide & held fruit (with red warning ring & shiver in warning zone!)
     if (!this.gameOver && !this.levelCleared && !this.sliceMode && this.dropCooldown <= 0.08) {
-      const curFruit = FRUITS[this.currentTier];
       const sprite = this.sprites[this.currentTier];
+      const curR = getScaledRadius(this.currentTier, this.level);
+      const curScale = curR / sprite.radius;
       const bob = Math.sin(this.elapsed * 4.2) * 2.5;
       const shiver = isDropWarn && this.dropTimer <= Math.min(3.0, this.dropWarnAt * 0.65) ? Math.sin(this.elapsed * 52) * 2.6 : 0;
       const drawX = this.aimX + shiver;
@@ -1174,7 +1210,7 @@ class OrchardDropGame {
         : 'rgba(138, 94, 60, 0.28)';
       ctx.lineWidth = isDropWarn ? 2.6 : 2;
       ctx.beginPath();
-      ctx.moveTo(this.aimX, dropY + curFruit.radius + 4);
+      ctx.moveTo(this.aimX, dropY + curR + 4);
       ctx.lineTo(this.aimX, JAR.height - JAR.floorPad);
       ctx.stroke();
       ctx.restore();
@@ -1185,13 +1221,13 @@ class OrchardDropGame {
         ctx.save();
         ctx.translate(drawX, dropY);
         ctx.beginPath();
-        ctx.arc(0, 0, curFruit.radius + 6, 0, Math.PI * 2);
+        ctx.arc(0, 0, curR + 6, 0, Math.PI * 2);
         ctx.strokeStyle = 'rgba(223, 59, 59, 0.22)';
         ctx.lineWidth = 4;
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(0, 0, curFruit.radius + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * warnFrac);
+        ctx.arc(0, 0, curR + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * warnFrac);
         ctx.strokeStyle = '#DF3B3B';
         ctx.lineWidth = 4;
         ctx.lineCap = 'round';
@@ -1202,10 +1238,10 @@ class OrchardDropGame {
       // Held fruit preview
       ctx.save();
       ctx.translate(drawX, dropY);
-      ctx.drawImage(sprite.canvas, -sprite.half, -sprite.half, sprite.size, sprite.size);
+      ctx.drawImage(sprite.canvas, -sprite.half * curScale, -sprite.half * curScale, sprite.size * curScale, sprite.size * curScale);
       drawFruitFace(
         ctx,
-        curFruit.radius,
+        curR,
         isDropWarn ? 'worried' : 'idle',
         !isDropWarn && Math.sin(this.elapsed * 1.4) > 0.97
       );
@@ -1215,13 +1251,14 @@ class OrchardDropGame {
     // All physics fruit bodies
     for (const b of this.physics.bodies) {
       const sprite = this.sprites[b.tier];
+      const spScale = b.r / sprite.radius;
       const blink = Math.sin(this.elapsed * 1.2 + b.blinkPhase) > 0.975;
 
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.angle);
       ctx.scale(b.scaleX, b.scaleY);
-      ctx.drawImage(sprite.canvas, -sprite.half, -sprite.half, sprite.size, sprite.size);
+      ctx.drawImage(sprite.canvas, -sprite.half * spScale, -sprite.half * spScale, sprite.size * spScale, sprite.size * spScale);
       drawFruitFace(ctx, b.r, b.mood, blink);
       ctx.restore();
 

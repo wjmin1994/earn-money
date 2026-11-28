@@ -4,7 +4,7 @@
  */
 
 const CONFIG = require('../config');
-const { FRUITS, drawFruitFace } = require('./fruits');
+const { FRUITS, getLevelMaxTier, getScaledRadius, drawFruitFace } = require('./fruits');
 const { JAR } = require('./physics');
 
 const FONT_FAMILY = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
@@ -417,8 +417,9 @@ function drawCrateAndWorld(ctx, layout, state, hitList) {
 
   // 瞄准引导线 + 手持水果
   if (!state.gameOver && !state.levelCleared && !state.sliceMode && state.dropCooldown <= 0) {
-    const curFruit = FRUITS[state.currentTier];
     const sprite = state.sprites[state.currentTier];
+    const curR = getScaledRadius(state.currentTier, state.level);
+    const curScale = curR / sprite.radius;
     const jitterX = isDropWarn ? Math.sin(state.elapsed * 42) * Math.min(3.5, (state.dropWarnAt - state.dropTimer) * 0.9) : 0;
     const drawX = state.aimX + jitterX;
 
@@ -427,7 +428,7 @@ function drawCrateAndWorld(ctx, layout, state, hitList) {
     ctx.strokeStyle = isDropWarn ? 'rgba(223, 59, 59, 0.48)' : 'rgba(135, 87, 54, 0.3)';
     ctx.lineWidth = isDropWarn ? 2.4 : 2;
     ctx.beginPath();
-    ctx.moveTo(drawX, JAR.dropY + curFruit.radius * 0.7);
+    ctx.moveTo(drawX, JAR.dropY + curR * 0.7);
     ctx.lineTo(drawX, JAR.height - JAR.floorPad);
     ctx.stroke();
     ctx.restore();
@@ -438,27 +439,28 @@ function drawCrateAndWorld(ctx, layout, state, hitList) {
       ctx.strokeStyle = `rgba(223, 59, 59, ${0.42 + pulse * 0.48})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.arc(drawX, JAR.dropY, curFruit.radius + 4 + pulse * 4, 0, Math.PI * 2);
+      ctx.arc(drawX, JAR.dropY, curR + 4 + pulse * 4, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
     ctx.save();
     ctx.translate(drawX, JAR.dropY);
-    ctx.drawImage(sprite.canvas, -sprite.half, -sprite.half, sprite.size, sprite.size);
-    drawFruitFace(ctx, curFruit.radius, isDropWarn ? 'worried' : 'idle', !isDropWarn && Math.sin(state.elapsed * 1.4) > 0.97);
+    ctx.drawImage(sprite.canvas, -sprite.half * curScale, -sprite.half * curScale, sprite.size * curScale, sprite.size * curScale);
+    drawFruitFace(ctx, curR, isDropWarn ? 'worried' : 'idle', !isDropWarn && Math.sin(state.elapsed * 1.4) > 0.97);
     ctx.restore();
   }
 
   // 所有物理水果
   for (const b of state.physics.bodies) {
     const sp = state.sprites[b.tier];
+    const spScale = b.r / sp.radius;
     const blink = Math.sin(state.elapsed * 1.2 + b.blinkPhase) > 0.975;
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(b.angle);
     ctx.scale(b.scaleX, b.scaleY);
-    ctx.drawImage(sp.canvas, -sp.half, -sp.half, sp.size, sp.size);
+    ctx.drawImage(sp.canvas, -sp.half * spScale, -sp.half * spScale, sp.size * spScale, sp.size * spScale);
     drawFruitFace(ctx, b.r, b.mood, blink);
     ctx.restore();
 
@@ -842,14 +844,16 @@ function drawPauseModal(ctx, layout, state, modalHits) {
 
 function drawLevelClearModal(ctx, layout, state, modalHits) {
   const { W, H } = layout;
-  const cardW = Math.min(W - 40, 326);
-  const cardH = 334;
-  const { cx, cy } = drawModalCardFrame(ctx, W, H, cardW, cardH, '#F5B922');
-
   const nextLv = state.level + 1;
   const nextGoal = state.getStageTarget(nextLv);
   const nextDiff = state.getDifficultyFactor(nextLv);
   const nextTimer = state.getLevelDropTimer(nextLv);
+  const nextMaxTier = getLevelMaxTier(nextLv);
+  const newFruit = nextMaxTier > state.maxTier ? FRUITS[nextMaxTier] : null;
+
+  const cardW = Math.min(W - 40, 326);
+  const cardH = newFruit ? 404 : 334;
+  const { cx, cy } = drawModalCardFrame(ctx, W, H, cardW, cardH, '#F5B922');
 
   ctx.save();
   rrPath(ctx, cx + cardW * 0.5 - 52, cy + 20, 104, 24, 12);
@@ -883,8 +887,40 @@ function drawLevelClearModal(ctx, layout, state, modalHits) {
     ctx.fillText(bx.val, bx.x + boxW * 0.5, cy + 141);
   }
 
+  let curY = cy + 170;
+
+  // 新增顶层稀有水果展示卡（每过一关解锁 1 种全新水果！）
+  if (newFruit) {
+    rrPath(ctx, cx + 20, curY, cardW - 40, 62, 14);
+    ctx.fillStyle = '#EBF9E8';
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(69, 168, 60, 0.52)';
+    ctx.stroke();
+
+    const sp = state.sprites[newFruit.id];
+    const iconX = cx + 54;
+    const iconY = curY + 31;
+    const drawSz = 48;
+    ctx.drawImage(sp.canvas, iconX - drawSz * 0.5, iconY - drawSz * 0.5, drawSz, drawSz);
+    ctx.save();
+    ctx.translate(iconX, iconY);
+    drawFruitFace(ctx, drawSz * 0.34, 'happy', false);
+    ctx.restore();
+
+    ctx.textAlign = 'left';
+    ctx.font = `800 11px ${FONT_FAMILY}`;
+    ctx.fillStyle = '#256B24';
+    ctx.fillText(`下关解锁第 ${newFruit.id + 1} 级新水果！`, cx + 88, curY + 21);
+    ctx.font = `800 16px ${FONT_FAMILY}`;
+    ctx.fillStyle = '#4B2810';
+    ctx.fillText(`${newFruit.name}  +${newFruit.score.toLocaleString()}分`, cx + 88, curY + 43);
+    ctx.textAlign = 'center';
+    curY += 72;
+  }
+
   // 难度升级提示框
-  rrPath(ctx, cx + 20, cy + 172, cardW - 40, 66, 14);
+  rrPath(ctx, cx + 20, curY, cardW - 40, 64, 14);
   ctx.fillStyle = '#FFF3D6';
   ctx.fill();
   ctx.lineWidth = 1.5;
@@ -893,15 +929,15 @@ function drawLevelClearModal(ctx, layout, state, modalHits) {
 
   ctx.font = `800 13.5px ${FONT_FAMILY}`;
   ctx.fillStyle = '#C9510D';
-  ctx.fillText(`第 ${nextLv} 关 · 难度提升 +30% (${nextDiff.toFixed(1)}×)`, cx + cardW * 0.5, cy + 194);
+  ctx.fillText(`第 ${nextLv} 关 · 难度提升 +30% (${nextDiff.toFixed(1)}×)`, cx + cardW * 0.5, curY + 21);
   ctx.font = `700 11.5px ${FONT_FAMILY}`;
   ctx.fillStyle = '#875736';
   const refillNote = state.adEnabled
     ? `倒计时 ${nextTimer}s · 免费道具与广告复活已回满！`
     : `倒计时 ${nextTimer}s · 3 个免费道具已全部补满！`;
-  ctx.fillText(refillNote, cx + cardW * 0.5, cy + 219);
+  ctx.fillText(refillNote, cx + cardW * 0.5, curY + 45);
 
-  drawButton(ctx, cx + 20, cy + 256, cardW - 40, 50, `进入第 ${nextLv} 关 ▶`, 'primary', modalHits, 'next_level');
+  drawButton(ctx, cx + 20, curY + 78, cardW - 40, 50, `进入第 ${nextLv} 关 ▶`, 'primary', modalHits, 'next_level');
   ctx.restore();
 }
 
