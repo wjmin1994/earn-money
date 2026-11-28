@@ -504,8 +504,8 @@ function drawCrateAndWorld(ctx, layout, state, hitList) {
     }
   }
 
-  // 右上角自动下落倒计时胶囊（≤5s / 半程变红跳动）
-  if (!state.gameOver && !state.levelCleared) {
+  // 右上角自动下落倒计时胶囊（≤5s / 半程变红跳动；切片模式暂停计时期间自动隐藏以免重叠）
+  if (!state.gameOver && !state.levelCleared && !state.sliceMode) {
     const secs = Math.max(0, Math.ceil(state.dropTimer));
     const frac = Math.max(0, Math.min(1, state.dropTimer / state.dropTimerMax));
     const pulse = isDropWarn ? 1 + 0.08 * Math.abs(Math.sin(state.elapsed * Math.PI * 2.2)) : 1;
