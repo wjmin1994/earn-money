@@ -301,6 +301,75 @@ export class PlatformSDK {
     });
   }
 
+  /**
+   * Cross-platform viral share helper (grants +1 Extra Chance on completion).
+   * Supports WeChat Mini Game, CrazyGames inviteLink, native Web Share API, and clipboard fallback.
+   */
+  async shareGame({ title = 'Orchard Drop', score = 0, bestScore = 0, fallbackUrl = 'https://wjmin1994.github.io/earn-money/' } = {}) {
+    let shareUrl = fallbackUrl;
+    try {
+      if (this.platform === 'crazygames' && this._isCrazyGamesReady() && window.CrazyGames?.SDK?.game?.inviteLink) {
+        const link = window.CrazyGames.SDK.game.inviteLink({ ref: 'share', best: String(bestScore) });
+        if (link) shareUrl = link;
+      } else if (typeof window !== 'undefined' && /^https?:\/\//i.test(window.location?.href || '')) {
+        shareUrl = window.location.href.split('#')[0];
+      }
+    } catch {}
+
+    const headline =
+      score > 0
+        ? `🍉 I scored ${score.toLocaleString()} in ${title}! Can you grow the Golden Watermelon?`
+        : `🍉 Come play ${title} — juicy fruit merge puzzle! Can you grow the Golden Watermelon?`;
+    const shareText = `${headline} ${shareUrl}`;
+
+    // 1. WeChat Mini Game hook
+    if (this.platform === 'wechat' && typeof window.wx?.shareAppMessage === 'function') {
+      try {
+        window.wx.shareAppMessage({ title: headline });
+        return { shared: true, method: 'wechat', shareText };
+      } catch {}
+    }
+
+    // 2. Mobile / touch native Web Share sheet
+    const isTouch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || ''));
+    if (isTouch && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, text: headline, url: shareUrl });
+        return { shared: true, method: 'webshare', shareText };
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          return { shared: false, cancelled: true };
+        }
+      }
+    }
+
+    // 3. Clipboard copy (with execCommand fallback for sandboxed iframes)
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareText);
+        copied = true;
+      }
+    } catch {}
+
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareText;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch {}
+    }
+
+    return { shared: true, method: copied ? 'clipboard' : 'preview', copied, shareText, shareUrl };
+  }
+
   saveData(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));

@@ -2,8 +2,8 @@
   "title": "Orchard Drop",
   "subtitle": "Juicy Fruit Merge Puzzle",
   "shortDescription": "Drop, roll, and merge cute smiling fruits inside a sunlit wooden crate to grow the Golden Watermelon!",
-  "longDescription": "Welcome to Orchard Drop — a cozy, ultra-juicy physics fruit merge puzzle! Aim and drop smiling orchard fruits into your sunlit wooden crate. When two identical fruits touch, they pop into the next bigger tier with satisfying splashes, musical marimba combo chimes, and juicy chain reactions.\n\nStart with tiny Cherries and Strawberries, roll past Tangerines, Peaches, Coconuts, and Pineapples, and unlock the crowned Golden Watermelon. Stuck in a tight spot? Use Shake Crate, Juicy Slice, or Swap Fruit power-ups to save your run and chase a new high score!",
-  "howToPlay": "Move your mouse (or drag your finger) to aim, then click/release to drop the fruit. You can also play with Left/Right Arrow or A/D keys and Space to drop. Merge identical fruits to climb all 11 tiers — keep fruits below the dashed warning line!",
+  "longDescription": "Welcome to Orchard Drop — a cozy, ultra-juicy physics fruit merge puzzle with a cheerful looping marimba soundtrack! Aim and drop smiling orchard fruits into your sunlit wooden crate before the 10-second drop timer runs out. When two identical fruits touch, they pop into the next bigger tier with satisfying splashes, musical combo chimes, and juicy chain reactions.\n\nStart with tiny Cherries and Strawberries, roll past Tangerines, Peaches, Coconuts, and Pineapples, and unlock the crowned Golden Watermelon. Stuck in a tight spot? Use Shake Crate, Juicy Slice, Swap Fruit, or Share with a friend to unlock +1 Extra Chance and chase a new high score!",
+  "howToPlay": "Move your mouse (or drag your finger) to aim, then click/release to drop before the 10-second timer turns red and drops automatically! You can also play with Left/Right Arrow or A/D keys and Space. Merge identical fruits to climb all 11 tiers — keep fruits below the dashed warning line!",
   "controls": {
     "desktop": "Mouse move + Click to drop (or A/D / Arrow Keys + Space)",
     "mobile": "Drag to aim, release to drop"
