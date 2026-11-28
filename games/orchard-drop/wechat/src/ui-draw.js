@@ -505,11 +505,11 @@ function drawCrateAndWorld(ctx, layout, state, hitList) {
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    ctx.font = `800 13.5px ${FONT_FAMILY}`;
+    ctx.font = `800 13px ${FONT_FAMILY}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isDropWarn ? '#FFFFFF' : '#5C3317';
-    ctx.fillText(`${secs}s`, 10, 0.5);
+    ctx.fillText(`${secs}秒`, 10, 0.5);
     ctx.restore();
 
     // 左上角：额外复活护盾或高关卡徽章
@@ -768,7 +768,7 @@ function drawTitleOverlay(ctx, layout, state, modalHits) {
   ctx.stroke();
   ctx.font = `800 11.5px ${FONT_FAMILY}`;
   ctx.fillStyle = '#256B24';
-  ctx.fillText('CADPA 适龄提示 8+', cx + cardW * 0.5, cy + 307);
+  ctx.fillText('适龄提示 8+', cx + cardW * 0.5, cy + 307);
   modalHits.push({ id: 'age_rating', x: ageX - 6, y: cy + 290, w: ageW + 12, h: 34 });
 
   // 健康游戏忠告（微信提审合规项）
@@ -933,8 +933,8 @@ function drawLevelClearModal(ctx, layout, state, modalHits) {
   ctx.font = `700 11.5px ${FONT_FAMILY}`;
   ctx.fillStyle = '#875736';
   const refillNote = state.adEnabled
-    ? `倒计时 ${nextTimer}s · 免费道具与广告复活已回满！`
-    : `倒计时 ${nextTimer}s · 3 个免费道具已全部补满！`;
+    ? `倒计时 ${nextTimer}秒 · 免费道具与广告复活已回满！`
+    : `倒计时 ${nextTimer}秒 · 3 个免费道具已全部补满！`;
   ctx.fillText(refillNote, cx + cardW * 0.5, curY + 45);
 
   drawButton(ctx, cx + 20, curY + 78, cardW - 40, 50, `进入第 ${nextLv} 关 ▶`, 'primary', modalHits, 'next_level');
