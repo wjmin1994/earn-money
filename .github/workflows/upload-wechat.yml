@@ -1,0 +1,68 @@
+name: 发布《果园落果》到微信小游戏
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（例如 1.0.0，每次提审递增）'
+        required: true
+        default: '1.0.0'
+      desc:
+        description: '版本备注（显示在微信公众平台开发版本列表）'
+        required: false
+        default: '果园落果 微信小游戏发布（20种水果+关卡进阶+用时排行榜+好友榜）'
+      rewarded_ad_unit_id:
+        description: '激励视频广告位 ID（初次提审留空；开通流量主后填 adunit-xxxx）'
+        required: false
+        default: ''
+      interstitial_ad_unit_id:
+        description: '插屏广告位 ID（初次提审留空；开通流量主后填 adunit-xxxx）'
+        required: false
+        default: ''
+
+jobs:
+  upload-wechat-minigame:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 检查 GitHub Secrets 是否已配置
+        env:
+          WECHAT_APPID: ${{ secrets.WECHAT_APPID }}
+          WECHAT_PRIVATE_KEY: ${{ secrets.WECHAT_PRIVATE_KEY }}
+        run: |
+          if [ -z "$WECHAT_APPID" ] || [ -z "$WECHAT_PRIVATE_KEY" ]; then
+            echo "❌ 请先在 GitHub 仓库 Settings -> Secrets and variables -> Actions 中添加两个 Secret："
+            echo "   1. WECHAT_APPID（你的微信小游戏 AppID，例如 wx1234567890abcdef）"
+            echo "   2. WECHAT_PRIVATE_KEY（微信公众平台下载的 private.wxXXXX.key 文件全部文本内容）"
+            exit 1
+          fi
+
+      - name: 注入本次发布的广告位配置（如已填写）
+        env:
+          REWARDED_ID: ${{ github.event.inputs.rewarded_ad_unit_id }}
+          INTERSTITIAL_ID: ${{ github.event.inputs.interstitial_ad_unit_id }}
+        run: |
+          if [ -n "$REWARDED_ID" ] || [ -n "$INTERSTITIAL_ID" ]; then
+            node scripts/set-wechat-config.mjs \
+              --rewarded="$REWARDED_ID" \
+              --interstitial="$INTERSTITIAL_ID" \
+              --no-pack=true
+          fi
+
+      - name: 安装微信官方 miniprogram-ci
+        run: npm install --no-save miniprogram-ci
+
+      - name: 执行合规自检并上传至微信公众平台
+        env:
+          WECHAT_APPID: ${{ secrets.WECHAT_APPID }}
+          WECHAT_PRIVATE_KEY: ${{ secrets.WECHAT_PRIVATE_KEY }}
+          WECHAT_VERSION: ${{ github.event.inputs.version }}
+          WECHAT_DESC: ${{ github.event.inputs.desc }}
+        run: node scripts/upload-wechat.mjs

@@ -30,8 +30,8 @@ module.exports = {
   share: {
     defaultTitle: '这颗大西瓜太上头了！我在《果园落果》等你来挑战',
     scoreTitleTemplate: '我在《果园落果》闯到第{level}关，砍下 {score} 分！你能超过我吗？',
-    // 可选：放入包内 5:4 分享封面图路径，如 'assets/share-cover.jpg'；留空则由微信自动截屏
-    imageUrl: '',
+    // 已内置 5:4 微信专属纯中文分享封面图（500x400，轻量加载）
+    imageUrl: 'assets/share-cover.jpg',
   },
 
   // 适龄提示配置（微信小游戏合规要求）

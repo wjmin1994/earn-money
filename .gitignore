@@ -10,6 +10,9 @@ Thumbs.db
 # Environment / secrets
 .env
 .env.*
+private.*.key
+*.private.key
+wechat-preview-qr.jpg
 
 # Dependencies & build output
 node_modules/

@@ -7,6 +7,10 @@
   "scripts": {
     "dev:orchard": "node games/orchard-drop/scripts/dev.mjs",
     "pack:orchard": "node games/orchard-drop/scripts/pack.mjs",
-    "pack": "npm run pack:orchard"
+    "pack": "npm run pack:orchard",
+    "setup:wechat": "node scripts/set-wechat-config.mjs",
+    "check:wechat": "node scripts/upload-wechat.mjs --check-only",
+    "preview:wechat": "node scripts/upload-wechat.mjs --preview",
+    "upload:wechat": "node scripts/upload-wechat.mjs"
   }
 }
