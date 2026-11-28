@@ -1,0 +1,30 @@
+{
+  "description": "果园落果（Orchard Drop）微信小游戏项目配置",
+  "packOptions": {
+    "ignore": [
+      {
+        "value": "WECHAT_LAUNCH_GUIDE.md",
+        "type": "file"
+      }
+    ]
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "minified": true,
+    "newFeature": true,
+    "compileHotReLoad": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "compileType": "game",
+  "libVersion": "3.4.0",
+  "appid": "touristappid",
+  "projectname": "orchard-drop-wechat",
+  "condition": {}
+}

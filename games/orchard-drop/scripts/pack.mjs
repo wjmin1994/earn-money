@@ -191,6 +191,17 @@ function main() {
     fs.statSync(path.join(distDir, 'orchard-drop-standalone.html')).size / 1024
   ).toFixed(1);
   console.log(`Built games/orchard-drop/dist/orchard-drop-standalone.html (${standaloneKb} KB)`);
+
+  // 3. WeChat Mini Game ready-to-import project ZIP
+  const wechatDir = path.join(gameDir, 'wechat');
+  if (fs.existsSync(wechatDir)) {
+    const wxZipName = 'orchard-drop-wechat.zip';
+    const wxZipPath = path.join(distDir, wxZipName);
+    zipDirectory(wechatDir, wxZipPath);
+    fs.copyFileSync(wxZipPath, path.join(releasesDir, wxZipName));
+    const wxKb = (fs.statSync(wxZipPath).size / 1024).toFixed(1);
+    console.log(`Built ${path.relative(repoRoot, wxZipPath)} & releases/${wxZipName} (${wxKb} KB)`);
+  }
 }
 
 main();

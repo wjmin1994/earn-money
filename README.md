@@ -8,8 +8,9 @@ A lightweight, multi-platform HTML5 mini-game studio designed to ship polished, 
 A cozy, sunlit physics fruit-merge puzzle with 11 handcrafted fruit tiers, expressive animated faces, procedural Web Audio marimba combo chimes, 3 rewarded-ad power-ups (`Shake Crate`, `Juicy Slice`, `Swap Fruit`), and `2nd Chance` revive.
 
 - **Local preview**: `npm run dev:orchard`
-- **Build all platform ZIPs**: `npm run pack:orchard`
-- **Upload checklist & copy-paste store kit**: [`games/orchard-drop/store-kit/SUBMISSION_GUIDE.md`](games/orchard-drop/store-kit/SUBMISSION_GUIDE.md)
+- **Build all platform ZIPs**: `npm run pack:orchard` (outputs itch.io, CrazyGames, GameDistribution, and WeChat Mini Game ZIPs under `games/orchard-drop/releases/`)
+- **Overseas upload guide & store kit**: [`games/orchard-drop/store-kit/SUBMISSION_GUIDE.md`](games/orchard-drop/store-kit/SUBMISSION_GUIDE.md)
+- **WeChat Mini Game native project (`果园落果`)**: [`games/orchard-drop/wechat/WECHAT_LAUNCH_GUIDE.md`](games/orchard-drop/wechat/WECHAT_LAUNCH_GUIDE.md)
 
 ## Shared Architecture
 
