@@ -364,6 +364,97 @@ body {
   cursor: pointer;
 }
 
+/* Pause Overlay inside Wooden Crate */
+.pause-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  background: rgba(69, 36, 14, 0.44);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.pause-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pause-card {
+  width: 100%;
+  max-width: 268px;
+  background: var(--cream-surface);
+  border: 3.5px solid var(--wood-mid);
+  border-radius: 22px;
+  padding: 22px 18px 18px;
+  text-align: center;
+  box-shadow: 0 18px 42px rgba(45, 20, 6, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.pause-badge {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--wood-dark);
+  line-height: 1;
+}
+
+.pause-sub {
+  margin: -3px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.pause-quick-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pause-mini-btn {
+  padding: 9px 8px;
+  border-radius: 12px;
+  border: 2px solid rgba(158, 93, 46, 0.24);
+  background: #faedd6;
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.pause-mini-btn:active {
+  transform: translateY(1px);
+}
+
+.pause-mini-btn.is-off {
+  opacity: 0.52;
+}
+
+.pause-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.pause-link-btn:hover {
+  color: var(--ink-primary);
+}
+
 /* Right Panel: Next Fruit + Power-Ups + Controls */
 .next-card {
   display: flex;
@@ -591,6 +682,12 @@ body {
 
 .util-btn.is-off {
   opacity: 0.55;
+}
+
+.util-btn.is-active {
+  border-color: var(--accent-warm);
+  background: linear-gradient(180deg, #fff3e4 0%, #ffd9b3 100%);
+  color: var(--accent-warm-dark);
 }
 
 .util-btn svg {

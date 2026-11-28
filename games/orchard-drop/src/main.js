@@ -30,14 +30,22 @@ class OrchardDropGame {
 
     this.sdk = new PlatformSDK({
       onPause: () => {
-        this.paused = true;
+        this.systemPaused = true;
+        this._syncSystemAudioMute();
       },
       onResume: () => {
-        this.paused = false;
+        this.systemPaused = false;
         this.lastFrameTime = performance.now();
+        this._syncSystemAudioMute();
       },
-      onMute: () => this.sound.setSystemMuted(true),
-      onUnmute: () => this.sound.setSystemMuted(false),
+      onMute: () => {
+        this.adMuted = true;
+        this._syncSystemAudioMute();
+      },
+      onUnmute: () => {
+        this.adMuted = false;
+        this._syncSystemAudioMute();
+      },
     });
 
     const savedSfxMute = Boolean(this.sdk.loadData(STORAGE_SFX_MUTE_KEY, false));
@@ -56,7 +64,9 @@ class OrchardDropGame {
     this.bestScore = Number(this.sdk.loadData(STORAGE_BEST_KEY, 0)) || 0;
     this.newBestThisRun = false;
     this.gameOver = false;
-    this.paused = false;
+    this.userPaused = false;
+    this.systemPaused = false;
+    this.adMuted = false;
     this.hasDroppedOnce = false;
     this.gameplayStarted = false;
 
@@ -98,6 +108,15 @@ class OrchardDropGame {
     requestAnimationFrame((t) => this.loop(t));
   }
 
+  get paused() {
+    return this.userPaused || this.systemPaused;
+  }
+
+  _syncSystemAudioMute() {
+    if (!this.sound) return;
+    this.sound.setSystemMuted(this.userPaused || this.systemPaused || this.adMuted);
+  }
+
   _cacheUI() {
     this.ui = {
       scoreValue: document.getElementById('scoreValue'),
@@ -110,6 +129,14 @@ class OrchardDropGame {
       dropHint: document.getElementById('dropHint'),
       sliceBanner: document.getElementById('sliceBanner'),
       sliceCancelBtn: document.getElementById('sliceCancelBtn'),
+      pauseOverlay: document.getElementById('pauseOverlay'),
+      pauseBtn: document.getElementById('pauseBtn'),
+      pauseLabel: document.getElementById('pauseLabel'),
+      mobilePauseBtn: document.getElementById('mobilePauseBtn'),
+      resumeBtn: document.getElementById('resumeBtn'),
+      pauseMusicBtn: document.getElementById('pauseMusicBtn'),
+      pauseSfxBtn: document.getElementById('pauseSfxBtn'),
+      pauseRestartBtn: document.getElementById('pauseRestartBtn'),
       evolutionGrid: document.getElementById('evolutionGrid'),
       evoCount: document.getElementById('evoCount'),
       btnShake: document.getElementById('btnShake'),
@@ -128,7 +155,6 @@ class OrchardDropGame {
       mobileMusicBtn: document.getElementById('mobileMusicBtn'),
       muteBtn: document.getElementById('muteBtn'),
       muteLabel: document.getElementById('muteLabel'),
-      mobileMuteBtn: document.getElementById('mobileMuteBtn'),
       restartBtn: document.getElementById('restartBtn'),
       mobileRestartBtn: document.getElementById('mobileRestartBtn'),
       gameOverModal: document.getElementById('gameOverModal'),
@@ -183,12 +209,12 @@ class OrchardDropGame {
     // Auto-mute & pause when browser tab goes to background (portal QA requirement)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        this.paused = true;
-        this.sound.setSystemMuted(true);
+        this.systemPaused = true;
+        this._syncSystemAudioMute();
       } else if (!this.sdk.adActive) {
-        this.paused = false;
+        this.systemPaused = false;
         this.lastFrameTime = performance.now();
-        this.sound.setSystemMuted(false);
+        this._syncSystemAudioMute();
       }
     });
 
@@ -253,11 +279,15 @@ class OrchardDropGame {
       this.pointerDown = false;
     });
 
-    // Keyboard controls
+    // Keyboard controls (including P / Escape for Pause)
     window.addEventListener('keydown', (e) => {
       this.sound.unlock();
       if (e.key === 'Escape' && this.sliceMode) {
         this._setSliceMode(false);
+        return;
+      }
+      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && !this.gameOver) {
+        this.setUserPaused(!this.userPaused);
         return;
       }
       if (this.paused || this.gameOver) return;
@@ -279,6 +309,19 @@ class OrchardDropGame {
     this.ui.btnSwap.addEventListener('click', () => this._usePowerUp('swap'));
     this.ui.sliceCancelBtn.addEventListener('click', () => this._setSliceMode(false));
 
+    // Pause / Resume
+    const togglePause = () => {
+      this.sound.unlock();
+      if (this.gameOver) return;
+      this.setUserPaused(!this.userPaused);
+    };
+    this.ui.pauseBtn.addEventListener('click', togglePause);
+    this.ui.mobilePauseBtn.addEventListener('click', togglePause);
+    this.ui.resumeBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this.setUserPaused(false);
+    });
+
     // Share for +1 Extra Chance (during play)
     const handleShareDuringPlay = () => this._handleShareBonus(false);
     this.ui.shareBtn.addEventListener('click', handleShareDuringPlay);
@@ -294,6 +337,7 @@ class OrchardDropGame {
     };
     this.ui.musicBtn.addEventListener('click', toggleMusic);
     this.ui.mobileMusicBtn.addEventListener('click', toggleMusic);
+    this.ui.pauseMusicBtn.addEventListener('click', toggleMusic);
 
     const toggleSfx = () => {
       this.sound.unlock();
@@ -303,10 +347,11 @@ class OrchardDropGame {
       this._showToast(this.sound.sfxMuted ? 'Sound Effects Muted' : 'Sound Effects ON');
     };
     this.ui.muteBtn.addEventListener('click', toggleSfx);
-    this.ui.mobileMuteBtn.addEventListener('click', toggleSfx);
+    this.ui.pauseSfxBtn.addEventListener('click', toggleSfx);
 
     const requestRestart = async () => {
       this.sound.unlock();
+      this.setUserPaused(false);
       if (this.score >= 120) {
         await this.sdk.showMidgameAd();
       }
@@ -314,6 +359,7 @@ class OrchardDropGame {
     };
     this.ui.restartBtn.addEventListener('click', requestRestart);
     this.ui.mobileRestartBtn.addEventListener('click', requestRestart);
+    this.ui.pauseRestartBtn.addEventListener('click', requestRestart);
 
     this.ui.playAgainBtn.addEventListener('click', async () => {
       this.sound.unlock();
@@ -349,6 +395,30 @@ class OrchardDropGame {
     });
   }
 
+  setUserPaused(paused) {
+    if (this.gameOver && paused) return;
+    this.userPaused = Boolean(paused);
+    this.pointerDown = false;
+    this.keysDown.left = false;
+    this.keysDown.right = false;
+
+    if (!this.userPaused) {
+      this.lastFrameTime = performance.now();
+    }
+
+    this.ui.pauseOverlay.classList.toggle('hidden', !this.userPaused);
+    this.ui.pauseBtn.classList.toggle('is-active', this.userPaused);
+    this.ui.mobilePauseBtn.classList.toggle('is-off', this.userPaused);
+    this.ui.pauseLabel.textContent = this.userPaused ? 'Resume' : 'Pause';
+
+    this._syncSystemAudioMute();
+
+    if (this.gameplayStarted) {
+      if (this.userPaused) this.sdk.gameplayStop();
+      else this.sdk.gameplayStart();
+    }
+  }
+
   _resetDropTimer() {
     this.dropTimer = DROP_TIMER_MAX;
     this.lastTickSec = Math.ceil(DROP_TIMER_WARN) + 1;
@@ -360,7 +430,8 @@ class OrchardDropGame {
     this.score = 0;
     this.newBestThisRun = false;
     this.gameOver = false;
-    this.paused = false;
+    this.userPaused = false;
+    this.systemPaused = false;
     this.comboCount = 0;
     this.comboTimer = 0;
     this.dropCooldown = 0;
@@ -383,7 +454,12 @@ class OrchardDropGame {
       this.sdk.gameplayStart();
     }
 
+    this.ui.pauseOverlay.classList.add('hidden');
+    this.ui.pauseBtn.classList.remove('is-active');
+    this.ui.mobilePauseBtn.classList.remove('is-off');
+    this.ui.pauseLabel.textContent = 'Pause';
     this.ui.gameOverModal.classList.add('hidden');
+    this._syncSystemAudioMute();
     this._syncScores(false);
     this._syncNextPreview();
     this._syncPowerUpBadges();
@@ -701,10 +777,13 @@ class OrchardDropGame {
     this.ui.musicLabel.textContent = bgmOff ? 'BGM Off' : 'BGM';
     this.ui.musicBtn.classList.toggle('is-off', bgmOff);
     this.ui.mobileMusicBtn.classList.toggle('is-off', bgmOff);
+    this.ui.pauseMusicBtn.textContent = bgmOff ? '♪ BGM Off' : '♪ BGM On';
+    this.ui.pauseMusicBtn.classList.toggle('is-off', bgmOff);
 
     this.ui.muteLabel.textContent = sfxOff ? 'SFX Off' : 'SFX';
     this.ui.muteBtn.classList.toggle('is-off', sfxOff);
-    this.ui.mobileMuteBtn.classList.toggle('is-off', sfxOff);
+    this.ui.pauseSfxBtn.textContent = sfxOff ? '🔇 SFX Off' : '🔊 SFX On';
+    this.ui.pauseSfxBtn.classList.toggle('is-off', sfxOff);
   }
 
   loop(now) {
