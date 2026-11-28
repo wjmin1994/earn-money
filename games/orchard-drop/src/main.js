@@ -635,7 +635,7 @@ class OrchardDropGame {
     this.ui.levelClearTitle.textContent = `Level ${this.level} Cleared!`;
     this.ui.lcTotalScore.textContent = this.score.toLocaleString();
     this.ui.lcNextGoal.textContent = nextGoal.toLocaleString();
-    this.ui.lcDiffNote.innerHTML = `<strong>Level ${nextLv} · Difficulty +30% (${nextDiff.toFixed(1)}×)</strong><span>Timer ${nextTimer}s · Faster Physics · Power-Ups Refilled!</span>`;
+    this.ui.lcDiffNote.innerHTML = `<strong>Level ${nextLv} · Difficulty +30% (${nextDiff.toFixed(1)}×)</strong><span>Timer ${nextTimer}s · Power-Ups &amp; Ad Revive Refilled!</span>`;
     this.ui.nextLevelBtn.textContent = `Enter Level ${nextLv} ▶`;
 
     setTimeout(() => {
@@ -656,6 +656,7 @@ class OrchardDropGame {
     this.comboCount = 0;
     this.comboTimer = 0;
     this.dropCooldown = 0;
+    this.adRevivesUsed = 0; // Refresh Watch-Ad 2nd Chance once per level
 
     // Reward player by refilling 1 free charge of each power-up for the harder stage!
     this.freeCharges = {
