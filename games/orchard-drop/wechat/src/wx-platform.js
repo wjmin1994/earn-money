@@ -328,6 +328,52 @@ class WxPlatform {
       }
     } catch {}
   }
+
+  /**
+   * 将最高分、关卡与本局游戏用时同步到微信云端托管数据（供好友排行榜使用）
+   */
+  submitCloudRank({ score = 0, level = 1, durationSec = 0 } = {}) {
+    if (score <= 0 || typeof wx === 'undefined' || typeof wx.setUserCloudStorage !== 'function') return;
+    try {
+      const payload = JSON.stringify({
+        wxgame: {
+          score: Math.round(score),
+          update_time: Math.floor(Date.now() / 1000),
+        },
+        level,
+        durationSec: Math.round(durationSec),
+      });
+      wx.setUserCloudStorage({
+        KVDataList: [{ key: 'orchard_rank', value: payload }],
+      });
+    } catch {}
+  }
+
+  /**
+   * 通知开放数据域刷新好友排行榜并返回 sharedCanvas（仅真机/开发者工具有效）
+   */
+  openFriendRank(width, height) {
+    try {
+      if (typeof wx !== 'undefined' && typeof wx.getOpenDataContext === 'function') {
+        const ctx = wx.getOpenDataContext();
+        if (ctx && typeof ctx.postMessage === 'function') {
+          ctx.postMessage({ type: 'show_friends', width, height });
+          return ctx.canvas || null;
+        }
+      }
+    } catch {}
+    return null;
+  }
+
+  getSharedCanvas() {
+    try {
+      if (typeof wx !== 'undefined' && typeof wx.getOpenDataContext === 'function') {
+        const ctx = wx.getOpenDataContext();
+        return (ctx && ctx.canvas) || null;
+      }
+    } catch {}
+    return null;
+  }
 }
 
 module.exports = { WxPlatform };

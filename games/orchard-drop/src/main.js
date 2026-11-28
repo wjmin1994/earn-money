@@ -20,6 +20,7 @@ import { EffectsManager } from './effects.js';
 const STORAGE_BEST_KEY = 'orchard_drop_best_v1';
 const STORAGE_SFX_MUTE_KEY = 'orchard_drop_mute_v1';
 const STORAGE_BGM_MUTE_KEY = 'orchard_drop_bgm_mute_v1';
+const STORAGE_RANK_KEY = 'orchard_drop_rank_v1';
 
 const BASE_STAGE_GOAL = 10000;
 const STAGE_GOAL_GROWTH = 1.5;   // +50% score needed each subsequent level
@@ -43,6 +44,18 @@ function formatCompact(n) {
   if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
   if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
   return String(n);
+}
+
+function formatDuration(sec) {
+  const total = Math.max(0, Math.floor(Number(sec) || 0));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatShortDate(ts) {
+  const d = new Date(ts || Date.now());
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
 }
 
 class OrchardDropGame {
@@ -104,9 +117,17 @@ class OrchardDropGame {
     this.gameOver = false;
     this.userPaused = false;
     this.systemPaused = false;
+    this.rankModalOpen = false;
     this.adMuted = false;
     this.hasDroppedOnce = false;
     this.gameplayStarted = false;
+
+    // Play duration & Top-10 Leaderboard state
+    this.runSeconds = 0;
+    this.lastTimeLabel = '00:00';
+    this.runRecordId = '';
+    this.lastRunRank = 0;
+    this.rankEntries = this._loadRankEntries();
 
     this.aimX = JAR.width / 2;
     this.currentTier = 0;
@@ -149,7 +170,7 @@ class OrchardDropGame {
   }
 
   get paused() {
-    return this.userPaused || this.systemPaused;
+    return this.userPaused || this.systemPaused || this.rankModalOpen;
   }
 
   _syncSystemAudioMute() {
@@ -168,7 +189,12 @@ class OrchardDropGame {
       mobileStageBar: document.getElementById('mobileStageBar'),
       scoreValue: document.getElementById('scoreValue'),
       bestValue: document.getElementById('bestValue'),
+      timeValue: document.getElementById('timeValue'),
       mobileScore: document.getElementById('mobileScore'),
+      mobileTime: document.getElementById('mobileTime'),
+      rankBtn: document.getElementById('rankBtn'),
+      rankTopTag: document.getElementById('rankTopTag'),
+      mobileRankBtn: document.getElementById('mobileRankBtn'),
       nextCanvas: document.getElementById('nextCanvas'),
       mobileNextCanvas: document.getElementById('mobileNextCanvas'),
       nextName: document.getElementById('nextName'),
@@ -176,6 +202,7 @@ class OrchardDropGame {
       sliceBanner: document.getElementById('sliceBanner'),
       sliceCancelBtn: document.getElementById('sliceCancelBtn'),
       pauseOverlay: document.getElementById('pauseOverlay'),
+      pauseTimeText: document.getElementById('pauseTimeText'),
       pauseBtn: document.getElementById('pauseBtn'),
       pauseLabel: document.getElementById('pauseLabel'),
       mobilePauseBtn: document.getElementById('mobilePauseBtn'),
@@ -206,11 +233,17 @@ class OrchardDropGame {
       gameOverModal: document.getElementById('gameOverModal'),
       newBestRibbon: document.getElementById('newBestRibbon'),
       finalScore: document.getElementById('finalScore'),
+      finalTime: document.getElementById('finalTime'),
       finalBest: document.getElementById('finalBest'),
+      finalRankBadge: document.getElementById('finalRankBadge'),
       useExtraChanceBtn: document.getElementById('useExtraChanceBtn'),
       shareReviveBtn: document.getElementById('shareReviveBtn'),
       reviveBtn: document.getElementById('reviveBtn'),
+      gameOverRankBtn: document.getElementById('gameOverRankBtn'),
       playAgainBtn: document.getElementById('playAgainBtn'),
+      rankModal: document.getElementById('rankModal'),
+      rankList: document.getElementById('rankList'),
+      closeRankBtn: document.getElementById('closeRankBtn'),
       levelClearModal: document.getElementById('levelClearModal'),
       levelClearTitle: document.getElementById('levelClearTitle'),
       lcTotalScore: document.getElementById('lcTotalScore'),
@@ -331,14 +364,18 @@ class OrchardDropGame {
       this.pointerDown = false;
     });
 
-    // Keyboard controls (including P / Escape for Pause)
+    // Keyboard controls (including P / Escape for Pause & Leaderboard close)
     window.addEventListener('keydown', (e) => {
       this.sound.unlock();
+      if (e.key === 'Escape' && this.rankModalOpen) {
+        this._closeRankModal();
+        return;
+      }
       if (e.key === 'Escape' && this.sliceMode) {
         this._setSliceMode(false);
         return;
       }
-      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && !this.gameOver && !this.levelCleared) {
+      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && !this.gameOver && !this.levelCleared && !this.rankModalOpen) {
         this.setUserPaused(!this.userPaused);
         return;
       }
@@ -355,6 +392,19 @@ class OrchardDropGame {
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keysDown.right = false;
     });
 
+    // Leaderboard modal open / close
+    const openRank = () => {
+      this.sound.unlock();
+      this._openRankModal();
+    };
+    this.ui.rankBtn.addEventListener('click', openRank);
+    this.ui.mobileRankBtn.addEventListener('click', openRank);
+    this.ui.gameOverRankBtn.addEventListener('click', openRank);
+    this.ui.closeRankBtn.addEventListener('click', () => this._closeRankModal());
+    this.ui.rankModal.addEventListener('click', (e) => {
+      if (e.target === this.ui.rankModal) this._closeRankModal();
+    });
+
     // Power-ups
     this.ui.btnShake.addEventListener('click', () => this._usePowerUp('shake'));
     this.ui.btnSlice.addEventListener('click', () => this._usePowerUp('slice'));
@@ -364,7 +414,7 @@ class OrchardDropGame {
     // Pause / Resume
     const togglePause = () => {
       this.sound.unlock();
-      if (this.gameOver || this.levelCleared) return;
+      if (this.gameOver || this.levelCleared || this.rankModalOpen) return;
       this.setUserPaused(!this.userPaused);
     };
     this.ui.pauseBtn.addEventListener('click', togglePause);
@@ -403,6 +453,9 @@ class OrchardDropGame {
 
     const requestRestart = async () => {
       this.sound.unlock();
+      if (this.score > 0 && !this.gameOver) {
+        this._recordCurrentRun();
+      }
       this.setUserPaused(false);
       if (this.score >= 120) {
         await this.sdk.showMidgameAd();
@@ -462,6 +515,8 @@ class OrchardDropGame {
 
     if (!this.userPaused) {
       this.lastFrameTime = performance.now();
+    } else if (this.ui.pauseTimeText) {
+      this.ui.pauseTimeText.textContent = `Time ${formatDuration(this.runSeconds)} · Safely frozen`;
     }
 
     this.ui.pauseOverlay.classList.toggle('hidden', !this.userPaused);
@@ -519,9 +574,15 @@ class OrchardDropGame {
     this.gameOver = false;
     this.userPaused = false;
     this.systemPaused = false;
+    this.rankModalOpen = false;
     this.comboCount = 0;
     this.comboTimer = 0;
     this.dropCooldown = 0;
+
+    this.runSeconds = 0;
+    this.lastTimeLabel = '';
+    this.lastRunRank = 0;
+    this.runRecordId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
     this.adRevivesUsed = 0;
     this.shareBonusClaimed = false;
@@ -546,9 +607,12 @@ class OrchardDropGame {
     this.ui.mobilePauseBtn.classList.remove('is-off');
     this.ui.pauseLabel.textContent = 'Pause';
     this.ui.gameOverModal.classList.add('hidden');
+    this.ui.rankModal.classList.add('hidden');
     this.ui.levelClearModal.classList.add('hidden');
     this._syncSystemAudioMute();
     this._syncScores(false);
+    this._syncTimeUI(true);
+    this._syncRankBadge();
     this._syncNextPreview();
     this._syncPowerUpBadges();
     this._syncShareUI();
@@ -825,9 +889,19 @@ class OrchardDropGame {
     this.sound.playGameOver();
     this.sdk.gameplayStop();
 
+    this.lastRunRank = this._recordCurrentRun();
+
     this.ui.finalScore.textContent = this.score.toLocaleString();
+    this.ui.finalTime.textContent = formatDuration(this.runSeconds);
     this.ui.finalBest.textContent = this.bestScore.toLocaleString();
     this.ui.newBestRibbon.classList.toggle('hidden', !this.newBestThisRun || this.score === 0);
+
+    if (this.lastRunRank > 0) {
+      this.ui.finalRankBadge.textContent = `★ Rank #${this.lastRunRank} · Saved to Top 10!`;
+      this.ui.finalRankBadge.classList.remove('hidden');
+    } else {
+      this.ui.finalRankBadge.classList.add('hidden');
+    }
 
     // Show appropriate Extra Chance / Share / Ad revive buttons
     this.ui.useExtraChanceBtn.classList.toggle('hidden', this.extraChances <= 0);
@@ -835,6 +909,124 @@ class OrchardDropGame {
     this.ui.reviveBtn.classList.toggle('hidden', this.adRevivesUsed >= 1);
 
     this.ui.gameOverModal.classList.remove('hidden');
+  }
+
+  _loadRankEntries() {
+    const raw = this.sdk.loadData(STORAGE_RANK_KEY, []);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((e) => e && typeof e.score === 'number' && e.score > 0)
+      .map((e) => ({
+        id: String(e.id || `${e.ts || 0}_${e.score}`),
+        score: Math.round(e.score),
+        level: Math.max(1, Math.round(e.level || 1)),
+        durationSec: Math.max(0, Math.round(e.durationSec || 0)),
+        date: String(e.date || formatShortDate(e.ts)),
+        ts: Number(e.ts || 0),
+      }))
+      .sort((a, b) => b.score - a.score || a.durationSec - b.durationSec || a.ts - b.ts)
+      .slice(0, 10);
+  }
+
+  _recordCurrentRun() {
+    if (this.score <= 0) return 0;
+    const entry = {
+      id: this.runRecordId || `run_${Date.now()}`,
+      score: Math.round(this.score),
+      level: Math.max(1, this.level),
+      durationSec: Math.max(1, Math.round(this.runSeconds)),
+      date: formatShortDate(Date.now()),
+      ts: Date.now(),
+    };
+    const next = this.rankEntries.filter((e) => e.id !== entry.id);
+    next.push(entry);
+    next.sort((a, b) => b.score - a.score || a.durationSec - b.durationSec || a.ts - b.ts);
+    this.rankEntries = next.slice(0, 10);
+    this.sdk.saveData(STORAGE_RANK_KEY, this.rankEntries);
+    this._syncRankBadge();
+    const idx = this.rankEntries.findIndex((e) => e.id === entry.id);
+    return idx >= 0 ? idx + 1 : 0;
+  }
+
+  _syncRankBadge() {
+    if (!this.ui || !this.ui.rankTopTag) return;
+    if (this.rankEntries.length > 0) {
+      this.ui.rankTopTag.textContent = `#1 ${formatCompact(this.rankEntries[0].score)}`;
+    } else {
+      this.ui.rankTopTag.textContent = 'TOP 10';
+    }
+  }
+
+  _syncTimeUI(force = false) {
+    const label = formatDuration(this.runSeconds);
+    if (!force && label === this.lastTimeLabel) return;
+    this.lastTimeLabel = label;
+    if (this.ui.timeValue) this.ui.timeValue.textContent = label;
+    if (this.ui.mobileTime) this.ui.mobileTime.textContent = `⏱ ${label}`;
+  }
+
+  _renderRankTable() {
+    if (!this.ui.rankList) return;
+    this.ui.rankList.innerHTML = '';
+    if (!this.rankEntries.length) {
+      const empty = document.createElement('div');
+      empty.className = 'rank-empty';
+      empty.textContent = 'No records yet! Finish a run to save your score, level, and play time.';
+      this.ui.rankList.appendChild(empty);
+      return;
+    }
+    this.rankEntries.forEach((entry, i) => {
+      const row = document.createElement('div');
+      const isCurrent = entry.id === this.runRecordId && this.score > 0;
+      row.className = `rank-row${isCurrent ? ' rank-row--current' : ''}`;
+
+      const rankCell = document.createElement('span');
+      const badge = document.createElement('span');
+      badge.className = `rank-badge${i < 3 ? ` rank-badge--${i + 1}` : ''}`;
+      badge.textContent = String(i + 1);
+      rankCell.appendChild(badge);
+
+      const scoreCell = document.createElement('span');
+      scoreCell.className = 'rank-score';
+      scoreCell.textContent = entry.score.toLocaleString();
+      if (isCurrent) {
+        const tag = document.createElement('span');
+        tag.className = 'rank-now-tag';
+        tag.textContent = 'NOW';
+        scoreCell.appendChild(tag);
+      }
+
+      const lvCell = document.createElement('span');
+      lvCell.className = 'rank-lv';
+      lvCell.textContent = `Lv.${entry.level}`;
+
+      const timeCell = document.createElement('span');
+      timeCell.className = 'rank-time';
+      timeCell.textContent = formatDuration(entry.durationSec);
+
+      const dateCell = document.createElement('span');
+      dateCell.className = 'rank-date';
+      dateCell.textContent = entry.date;
+
+      row.append(rankCell, scoreCell, lvCell, timeCell, dateCell);
+      this.ui.rankList.appendChild(row);
+    });
+  }
+
+  _openRankModal() {
+    this.rankModalOpen = true;
+    this.pointerDown = false;
+    this.keysDown.left = false;
+    this.keysDown.right = false;
+    this._renderRankTable();
+    this.ui.rankModal.classList.remove('hidden');
+  }
+
+  _closeRankModal() {
+    if (!this.rankModalOpen) return;
+    this.rankModalOpen = false;
+    this.lastFrameTime = performance.now();
+    this.ui.rankModal.classList.add('hidden');
   }
 
   _performRevive() {
@@ -986,6 +1178,10 @@ class OrchardDropGame {
       this.elapsed += rawDt;
 
       if (!this.gameOver && !this.levelCleared) {
+        // Track active gameplay duration (freezes when paused, modal open, or stage cleared)
+        this.runSeconds += rawDt;
+        this._syncTimeUI();
+
         // Keyboard aiming
         const moveSpeed = 320;
         if (this.keysDown.left) this.aimX -= moveSpeed * rawDt;

@@ -166,8 +166,8 @@ function drawTopBrandRow(ctx, layout, hitList) {
   ctx.fillText(titleText, sidePad + 2, titleRowY + titleRowH * 0.5);
 
   // 适龄提示 8+ 绿色合规徽章（点击可查看详细说明）
-  const badgeX = sidePad + titleW + 10;
-  const badgeW = 34;
+  const badgeX = sidePad + titleW + 8;
+  const badgeW = 32;
   const badgeH = 20;
   const badgeY = titleRowY + (titleRowH - badgeH) * 0.5;
   if (badgeX + badgeW < maxRight) {
@@ -184,6 +184,27 @@ function drawTopBrandRow(ctx, layout, hitList) {
     ctx.fillText(CONFIG.ageRating.badge, badgeX + badgeW * 0.5, badgeY + badgeH * 0.5 + 0.5);
 
     hitList.push({ id: 'age_rating', x: badgeX - 4, y: badgeY - 4, w: badgeW + 8, h: badgeH + 8 });
+  }
+
+  // 排行榜快捷金胶囊（位于胶囊左侧安全区）
+  const rankX = badgeX + badgeW + 8;
+  const rankW = 54;
+  const rankH = 22;
+  const rankY = titleRowY + (titleRowH - rankH) * 0.5;
+  if (rankX + rankW < maxRight) {
+    rrPath(ctx, rankX, rankY, rankW, rankH, 11);
+    ctx.fillStyle = '#FFF3CC';
+    ctx.fill();
+    ctx.strokeStyle = '#E09A12';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.font = `800 11px ${FONT_FAMILY}`;
+    ctx.fillStyle = '#8F4E00';
+    ctx.textAlign = 'center';
+    ctx.fillText('★ 排行', rankX + rankW * 0.5, rankY + rankH * 0.5 + 0.5);
+
+    hitList.push({ id: 'open_rank', x: rankX - 4, y: rankY - 4, w: rankW + 8, h: rankH + 8 });
   }
   ctx.restore();
 }
@@ -221,7 +242,7 @@ function drawHudBar(ctx, layout, state, hitList) {
     ctx.fill();
   }
 
-  // 左侧：关卡 + 分数
+  // 左侧：关卡 + 目标 + 实时得分 + 游戏用时
   const padL = hudX + 10;
   rrPath(ctx, padL, hudY + 8, 42, 16, 8);
   ctx.fillStyle = '#F5B922';
@@ -237,9 +258,16 @@ function drawHudBar(ctx, layout, state, hitList) {
   ctx.textAlign = 'left';
   ctx.fillText(`目标 ${formatCnGoal(state.stageTarget)}`, padL + 47, hudY + 16.5);
 
-  ctx.font = `800 20px ${FONT_FAMILY}`;
+  const scoreStr = state.score.toLocaleString();
+  ctx.font = `800 19px ${FONT_FAMILY}`;
   ctx.fillStyle = '#4B2810';
-  ctx.fillText(state.score.toLocaleString(), padL + 1, hudY + 39);
+  ctx.fillText(scoreStr, padL + 1, hudY + 39);
+  const scoreW = ctx.measureText(scoreStr).width;
+
+  const timeText = `⏱ ${state.formatDuration(state.runSeconds)}`;
+  ctx.font = `700 10.5px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#9E5D2E';
+  ctx.fillText(timeText, padL + Math.max(46, scoreW + 8), hudY + 40);
 
   // 右侧 4 个快捷图标按钮：暂停 / 音乐 / 分享 / 重开
   const btnSz = 30;
@@ -757,10 +785,23 @@ function drawTitleOverlay(ctx, layout, state, modalHits) {
 
   drawButton(ctx, cx + 26, cy + 232, cardW - 52, 48, '开始游戏 ▶', 'primary', modalHits, 'start_game');
 
-  // 适龄提示 8+ 入口
-  const ageW = 112;
-  const ageX = cx + (cardW - ageW) * 0.5;
-  rrPath(ctx, ageX, cy + 294, ageW, 26, 13);
+  // 排行榜 + 适龄提示 8+ 并排入口
+  const pillW = 104;
+  const pillGap = 12;
+  const rowX = cx + (cardW - pillW * 2 - pillGap) * 0.5;
+  rrPath(ctx, rowX, cy + 294, pillW, 26, 13);
+  ctx.fillStyle = '#FFF3CC';
+  ctx.fill();
+  ctx.strokeStyle = '#E09A12';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.font = `800 11.5px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#8F4E00';
+  ctx.fillText('★ 排行榜', rowX + pillW * 0.5, cy + 307);
+  modalHits.push({ id: 'open_rank', x: rowX - 4, y: cy + 290, w: pillW + 8, h: 34 });
+
+  const ageX = rowX + pillW + pillGap;
+  rrPath(ctx, ageX, cy + 294, pillW, 26, 13);
   ctx.fillStyle = '#E8F9E6';
   ctx.fill();
   ctx.strokeStyle = '#45A83C';
@@ -768,8 +809,8 @@ function drawTitleOverlay(ctx, layout, state, modalHits) {
   ctx.stroke();
   ctx.font = `800 11.5px ${FONT_FAMILY}`;
   ctx.fillStyle = '#256B24';
-  ctx.fillText('适龄提示 8+', cx + cardW * 0.5, cy + 307);
-  modalHits.push({ id: 'age_rating', x: ageX - 6, y: cy + 290, w: ageW + 12, h: 34 });
+  ctx.fillText('适龄提示 8+', ageX + pillW * 0.5, cy + 307);
+  modalHits.push({ id: 'age_rating', x: ageX - 4, y: cy + 290, w: pillW + 8, h: 34 });
 
   // 健康游戏忠告（微信提审合规项）
   ctx.font = `500 10px ${FONT_FAMILY}`;
@@ -823,9 +864,13 @@ function drawPauseModal(ctx, layout, state, modalHits) {
   ctx.textBaseline = 'middle';
   ctx.fillText('游戏暂停', cx + cardW * 0.5, cy + 38);
 
-  ctx.font = `700 12.5px ${FONT_FAMILY}`;
+  ctx.font = `700 12px ${FONT_FAMILY}`;
   ctx.fillStyle = '#875736';
-  ctx.fillText(`第 ${state.level} 关 · 进度 ${state.stageScore.toLocaleString()} / ${state.stageTarget.toLocaleString()}`, cx + cardW * 0.5, cy + 68);
+  ctx.fillText(
+    `第 ${state.level} 关 · 用时 ${state.formatDuration(state.runSeconds)} · ${state.stageScore.toLocaleString()}/${state.stageTarget.toLocaleString()}`,
+    cx + cardW * 0.5,
+    cy + 68
+  );
 
   drawButton(ctx, cx + 24, cy + 92, cardW - 48, 46, '继续游戏 ▶', 'primary', modalHits, 'resume');
 
@@ -952,56 +997,206 @@ function drawGameOverModal(ctx, layout, state, modalHits) {
   if (state.adRevivesUsed < 1 && state.adEnabled) {
     actions.push({ id: 'ad_revive', label: '▶ 看广告复活（清除顶部）', style: 'gold' });
   }
+  actions.push({ id: 'open_rank', label: '★ 查看排行榜', style: 'cream' });
   actions.push({ id: 'play_again', label: '再来一局', style: 'primary' });
 
-  const cardW = Math.min(W - 40, 326);
-  const cardH = 192 + actions.length * 56;
+  const cardW = Math.min(W - 36, 330);
+  const cardH = 192 + actions.length * 52;
   const { cx, cy } = drawModalCardFrame(ctx, W, H, cardW, cardH, '#9E5D2E');
 
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  let curY = cy + 28;
+  let curY = cy + 34;
   if (state.newBestThisRun && state.score > 0) {
-    rrPath(ctx, cx + cardW * 0.5 - 48, cy + 14, 96, 22, 11);
+    rrPath(ctx, cx + cardW * 0.5 - 64, cy + 14, 128, 22, 11);
     ctx.fillStyle = '#FDE5A6';
     ctx.fill();
     ctx.font = `800 11px ${FONT_FAMILY}`;
     ctx.fillStyle = '#B87400';
-    ctx.fillText('新纪录！', cx + cardW * 0.5, cy + 25.5);
+    ctx.fillText(state.lastRunRank > 0 ? `新纪录！历史第 ${state.lastRunRank} 名` : '新纪录！', cx + cardW * 0.5, cy + 25.5);
     curY = cy + 54;
-  } else {
-    curY = cy + 40;
+  } else if (state.lastRunRank > 0) {
+    rrPath(ctx, cx + cardW * 0.5 - 56, cy + 14, 112, 22, 11);
+    ctx.fillStyle = '#FAEDD6';
+    ctx.fill();
+    ctx.font = `800 11px ${FONT_FAMILY}`;
+    ctx.fillStyle = '#8F4E00';
+    ctx.fillText(`本次排名：第 ${state.lastRunRank} 名`, cx + cardW * 0.5, cy + 25.5);
+    curY = cy + 54;
   }
 
-  ctx.font = `800 25px ${FONT_FAMILY}`;
+  ctx.font = `800 24px ${FONT_FAMILY}`;
   ctx.fillStyle = '#6B3B1B';
   ctx.fillText('木箱满啦！', cx + cardW * 0.5, curY);
 
-  const statY = curY + 26;
-  const boxW = (cardW - 52) * 0.5;
+  const statY = curY + 24;
+  const gap = 8;
+  const boxW = (cardW - 40 - gap * 2) / 3;
   const boxes = [
     { x: cx + 20, label: `第${state.level}关得分`, val: state.score.toLocaleString() },
-    { x: cx + 32 + boxW, label: '历史最高', val: state.bestScore.toLocaleString() },
+    { x: cx + 20 + boxW + gap, label: '本局用时', val: state.formatDuration(state.runSeconds) },
+    { x: cx + 20 + (boxW + gap) * 2, label: '历史最高', val: state.bestScore.toLocaleString() },
   ];
   for (const bx of boxes) {
-    rrPath(ctx, bx.x, statY, boxW, 64, 14);
+    rrPath(ctx, bx.x, statY, boxW, 60, 12);
     ctx.fillStyle = '#FAEDD6';
     ctx.fill();
-    ctx.font = `700 11px ${FONT_FAMILY}`;
+    ctx.font = `700 10.5px ${FONT_FAMILY}`;
     ctx.fillStyle = '#875736';
-    ctx.fillText(bx.label, bx.x + boxW * 0.5, statY + 20);
-    ctx.font = `800 22px ${FONT_FAMILY}`;
+    ctx.fillText(bx.label, bx.x + boxW * 0.5, statY + 19);
+    ctx.font = `800 17px ${FONT_FAMILY}`;
     ctx.fillStyle = '#4B2810';
-    ctx.fillText(bx.val, bx.x + boxW * 0.5, statY + 46);
+    ctx.fillText(bx.val, bx.x + boxW * 0.5, statY + 43);
   }
 
-  let btnY = statY + 80;
+  let btnY = statY + 74;
   for (const act of actions) {
-    drawButton(ctx, cx + 20, btnY, cardW - 40, 44, act.label, act.style, modalHits, act.id);
-    btnY += 56;
+    drawButton(ctx, cx + 20, btnY, cardW - 40, 42, act.label, act.style, modalHits, act.id);
+    btnY += 52;
   }
+  ctx.restore();
+}
+
+function drawRankModal(ctx, layout, state, modalHits) {
+  const { W, H } = layout;
+  const cardW = Math.min(W - 32, 340);
+  const cardH = Math.min(H - 80, 488);
+  const { cx, cy } = drawModalCardFrame(ctx, W, H, cardW, cardH, '#E09A12');
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.font = `800 22px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#6B3B1B';
+  ctx.fillText('★ 果园排行榜', cx + cardW * 0.5, cy + 32);
+
+  // 个人榜 / 好友榜 切换标签
+  const tabW = (cardW - 50) * 0.5;
+  const tabY = cy + 54;
+  const tabs = [
+    { id: 'rank_tab_personal', key: 'personal', label: '个人榜（前10）', x: cx + 20 },
+    { id: 'rank_tab_friends', key: 'friends', label: '微信好友榜', x: cx + 30 + tabW },
+  ];
+  for (const tb of tabs) {
+    const active = state.rankTab === tb.key;
+    rrPath(ctx, tb.x, tabY, tabW, 32, 16);
+    ctx.fillStyle = active ? '#F5B922' : '#FAEDD6';
+    ctx.fill();
+    ctx.font = `800 12.5px ${FONT_FAMILY}`;
+    ctx.fillStyle = active ? '#4A2406' : '#875736';
+    ctx.fillText(tb.label, tb.x + tabW * 0.5, tabY + 16.5);
+    modalHits.push({ id: tb.id, x: tb.x, y: tabY - 2, w: tabW, h: 36 });
+  }
+
+  const listX = cx + 16;
+  const listY = tabY + 42;
+  const listW = cardW - 32;
+  const listH = cardH - 166;
+
+  rrPath(ctx, listX, listY, listW, listH, 14);
+  ctx.fillStyle = '#FAF2E3';
+  ctx.fill();
+
+  if (state.rankTab === 'friends') {
+    const shared = state.platform && state.platform.getSharedCanvas ? state.platform.getSharedCanvas() : null;
+    if (shared && shared.width > 0 && shared.height > 0) {
+      ctx.drawImage(shared, listX + 4, listY + 4, listW - 8, listH - 8);
+    } else {
+      ctx.font = `700 13px ${FONT_FAMILY}`;
+      ctx.fillStyle = '#875736';
+      ctx.fillText('好友榜仅在微信客户端内展示', cx + cardW * 0.5, listY + listH * 0.44);
+      ctx.font = `600 11.5px ${FONT_FAMILY}`;
+      ctx.fillText('快把游戏分享到微信群，和好友比拼分数与用时！', cx + cardW * 0.5, listY + listH * 0.56);
+    }
+  } else {
+    // 表头
+    ctx.font = `700 11px ${FONT_FAMILY}`;
+    ctx.fillStyle = '#875736';
+    ctx.textAlign = 'center';
+    ctx.fillText('名次', listX + 24, listY + 16);
+    ctx.textAlign = 'left';
+    ctx.fillText('得分', listX + 52, listY + 16);
+    ctx.textAlign = 'center';
+    ctx.fillText('关卡', listX + listW * 0.53, listY + 16);
+    ctx.fillText('用时', listX + listW * 0.74, listY + 16);
+    ctx.textAlign = 'right';
+    ctx.fillText('日期', listX + listW - 10, listY + 16);
+
+    ctx.strokeStyle = 'rgba(158, 93, 46, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(listX + 8, listY + 28);
+    ctx.lineTo(listX + listW - 8, listY + 28);
+    ctx.stroke();
+
+    const rows = state.rankEntries || [];
+    if (rows.length === 0) {
+      ctx.textAlign = 'center';
+      ctx.font = `700 13px ${FONT_FAMILY}`;
+      ctx.fillStyle = '#875736';
+      ctx.fillText('暂无上榜记录，完成一局即可计入排名！', cx + cardW * 0.5, listY + listH * 0.52);
+    } else {
+      const availH = listH - 34;
+      const rowH = Math.min(34, Math.floor(availH / Math.min(10, Math.max(6, rows.length))));
+      const showCount = Math.min(rows.length, Math.floor(availH / Math.max(24, rowH)));
+      const medals = ['#F5B922', '#AEB9C4', '#D6894D'];
+
+      for (let i = 0; i < showCount; i++) {
+        const r = rows[i];
+        const ry = listY + 32 + i * rowH;
+        const rcy = ry + rowH * 0.5;
+        const isCurrent = r.id && r.id === state.runRecordId;
+
+        rrPath(ctx, listX + 6, ry + 2, listW - 12, rowH - 4, 9);
+        ctx.fillStyle = isCurrent ? '#FFE8B8' : i % 2 === 0 ? '#FFFDF7' : 'rgba(255,253,247,0.55)';
+        ctx.fill();
+
+        // 名次
+        ctx.textAlign = 'center';
+        if (i < 3) {
+          ctx.beginPath();
+          ctx.arc(listX + 24, rcy, 9.5, 0, Math.PI * 2);
+          ctx.fillStyle = medals[i];
+          ctx.fill();
+          ctx.font = `800 10.5px ${FONT_FAMILY}`;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(String(i + 1), listX + 24, rcy + 0.5);
+        } else {
+          ctx.font = `800 11.5px ${FONT_FAMILY}`;
+          ctx.fillStyle = '#875736';
+          ctx.fillText(String(i + 1), listX + 24, rcy + 0.5);
+        }
+
+        // 得分
+        ctx.textAlign = 'left';
+        ctx.font = `800 13px ${FONT_FAMILY}`;
+        ctx.fillStyle = i === 0 ? '#D9480F' : '#4B2810';
+        ctx.fillText(r.score.toLocaleString(), listX + 52, rcy + 0.5);
+
+        // 关卡
+        ctx.textAlign = 'center';
+        ctx.font = `700 11.5px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#6B3B1B';
+        ctx.fillText(`第${r.level}关`, listX + listW * 0.53, rcy + 0.5);
+
+        // 游戏用时
+        ctx.font = `800 11.5px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#9E5D2E';
+        ctx.fillText(state.formatDuration(r.durationSec), listX + listW * 0.74, rcy + 0.5);
+
+        // 日期
+        ctx.textAlign = 'right';
+        ctx.font = `600 10.5px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#9E7858';
+        ctx.fillText(isCurrent ? '本局' : r.date || '', listX + listW - 10, rcy + 0.5);
+      }
+    }
+  }
+
+  drawButton(ctx, cx + 24, cy + cardH - 58, cardW - 48, 42, '关闭排行榜', 'primary', modalHits, 'close_rank');
   ctx.restore();
 }
 
@@ -1036,5 +1231,6 @@ module.exports = {
   drawPauseModal,
   drawLevelClearModal,
   drawGameOverModal,
+  drawRankModal,
   drawToast,
 };

@@ -30,7 +30,7 @@
       <header class="mobile-bar">
         <div class="mobile-scores">
           <div class="mobile-stat">
-            <span><em id="mobileLevelBadge" class="mobile-lv-tag">LV.1</em> Score</span>
+            <span><em id="mobileLevelBadge" class="mobile-lv-tag">LV.1</em> <em id="mobileTime" class="mobile-time-tag">⏱ 00:00</em></span>
             <strong id="mobileScore">0</strong>
           </div>
           <div class="mobile-stat">
@@ -43,6 +43,15 @@
           <canvas id="mobileNextCanvas" width="76" height="76"></canvas>
         </div>
         <div class="mobile-icons">
+          <button id="mobileRankBtn" class="icon-pill icon-pill--rank" type="button" aria-label="Leaderboard" title="Top 10 Leaderboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 21h8"></path>
+              <path d="M12 17v4"></path>
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path>
+              <path d="M7 6H4v2a3 3 0 0 0 3 3"></path>
+              <path d="M17 6h3v2a3 3 0 0 1-3 3"></path>
+            </svg>
+          </button>
           <button id="mobilePauseBtn" class="icon-pill" type="button" aria-label="Pause Game" title="Pause">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
               <rect x="6" y="4" width="4" height="16" rx="1"></rect>
@@ -104,10 +113,20 @@
             </div>
           </div>
           <div class="divider"></div>
-          <div class="stat-row">
-            <span class="stat-label">Best</span>
-            <span id="bestValue" class="stat-value stat-value--best">0</span>
+          <div class="mini-stat-grid">
+            <div class="mini-stat">
+              <span class="stat-label">Best</span>
+              <span id="bestValue" class="stat-value stat-value--best">0</span>
+            </div>
+            <div class="mini-stat mini-stat--right">
+              <span class="stat-label">Time</span>
+              <span id="timeValue" class="stat-value stat-value--time">00:00</span>
+            </div>
           </div>
+          <button id="rankBtn" class="rank-trigger-btn" type="button">
+            <span>★ Leaderboard</span>
+            <span id="rankTopTag" class="rank-trigger-tag">TOP 10</span>
+          </button>
         </section>
 
         <section class="panel-card evolution-card" aria-label="Fruit Evolution">
@@ -132,7 +151,7 @@
             <div id="pauseOverlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
               <div class="pause-card">
                 <div class="pause-badge">PAUSED</div>
-                <p class="pause-sub">Timer &amp; fruits are safely frozen</p>
+                <p id="pauseTimeText" class="pause-sub">Time 00:00 · Safely frozen</p>
                 <button id="resumeBtn" class="btn-primary" type="button">▶ Resume</button>
                 <div class="pause-quick-row">
                   <button id="pauseMusicBtn" class="pause-mini-btn" type="button">♪ BGM On</button>
@@ -259,16 +278,21 @@
         <div id="newBestRibbon" class="modal-ribbon hidden">New High Score!</div>
         <h2 id="modalTitle" class="modal-title">Crate Full!</h2>
 
-        <div class="modal-scores">
+        <div class="modal-scores modal-scores--3">
           <div class="modal-stat">
             <div class="modal-stat-label">Score</div>
             <div id="finalScore" class="modal-stat-val">0</div>
+          </div>
+          <div class="modal-stat">
+            <div class="modal-stat-label">Time</div>
+            <div id="finalTime" class="modal-stat-val modal-stat-val--time">00:00</div>
           </div>
           <div class="modal-stat">
             <div class="modal-stat-label">Best</div>
             <div id="finalBest" class="modal-stat-val">0</div>
           </div>
         </div>
+        <div id="finalRankBadge" class="rank-pill hidden">Rank #1 · Top 10 Saved!</div>
 
         <div class="modal-actions">
           <button id="useExtraChanceBtn" class="btn-extra hidden" type="button">
@@ -283,7 +307,35 @@
             <span>▶</span>
             <span>Watch Ad · 2nd Chance</span>
           </button>
+          <button id="gameOverRankBtn" class="btn-rank" type="button">
+            <span>★</span>
+            <span>View Leaderboard</span>
+          </button>
           <button id="playAgainBtn" class="btn-primary" type="button">Play Again</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-10 Leaderboard Modal -->
+    <div id="rankModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rankModalTitle">
+      <div class="modal-card modal-card--rank">
+        <div class="modal-ribbon">TOP 10 RECORDS</div>
+        <h2 id="rankModalTitle" class="modal-title">Orchard Leaderboard</h2>
+        <p class="rank-sub">Sorted by Score · Faster time wins ties</p>
+
+        <div class="rank-table-wrap">
+          <div class="rank-header">
+            <span>#</span>
+            <span>Score</span>
+            <span>Lv</span>
+            <span>Time</span>
+            <span>Date</span>
+          </div>
+          <div id="rankList" class="rank-list"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="closeRankBtn" class="btn-primary" type="button">Close</button>
         </div>
       </div>
     </div>

@@ -23,6 +23,7 @@ const { WxPlatform } = require('./wx-platform');
 const UI = require('./ui-draw');
 
 const STORAGE_BEST_KEY = 'orchard_drop_wx_best_v1';
+const STORAGE_RANK_KEY = 'orchard_drop_wx_rank_v1';
 const STORAGE_SFX_MUTE_KEY = 'orchard_drop_wx_sfx_mute_v1';
 const STORAGE_BGM_MUTE_KEY = 'orchard_drop_wx_bgm_mute_v1';
 
@@ -30,6 +31,7 @@ const BASE_STAGE_GOAL = 10000;
 const STAGE_GOAL_GROWTH = 1.5;
 const DIFFICULTY_GROWTH = 1.3;
 const BASE_DROP_TIMER = 10.0;
+const MAX_RANK_ROWS = 10;
 
 function getStageTarget(level) {
   return Math.round(BASE_STAGE_GOAL * Math.pow(STAGE_GOAL_GROWTH, Math.max(0, level - 1)));
@@ -41,6 +43,20 @@ function getDifficultyFactor(level) {
 
 function getLevelDropTimer(level) {
   return Math.max(3.0, Math.round((BASE_DROP_TIMER / getDifficultyFactor(level)) * 10) / 10);
+}
+
+function formatDuration(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  const pad = (n) => (n < 10 ? `0${n}` : String(n));
+  return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+}
+
+function formatShortDate(ts) {
+  const d = new Date(ts || Date.now());
+  return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
 class WeChatOrchardDropApp {
@@ -86,6 +102,12 @@ class WeChatOrchardDropApp {
     // 状态字段
     this.showTitle = true;
     this.showAgeModal = false;
+    this.showRankModal = false;
+    this.rankTab = 'personal'; // 'personal' | 'friends'
+    this.rankEntries = this._loadRankEntries();
+    this.runRecordId = null;
+    this.lastRunRank = 0;
+
     this.level = 1;
     this.maxTier = getLevelMaxTier(1);
     this.radiusScale = getLevelRadiusScale(1);
@@ -96,6 +118,7 @@ class WeChatOrchardDropApp {
     this.levelClearModalReady = false;
 
     this.score = 0;
+    this.runSeconds = 0;
     this.bestScore = Number(this.platform.loadData(STORAGE_BEST_KEY, 0)) || 0;
     this.newBestThisRun = false;
     this.gameOver = false;
@@ -136,6 +159,7 @@ class WeChatOrchardDropApp {
     this.getStageTarget = getStageTarget;
     this.getDifficultyFactor = getDifficultyFactor;
     this.getLevelDropTimer = getLevelDropTimer;
+    this.formatDuration = formatDuration;
 
     this._startNewRun(true);
     this._bindTouchEvents();
@@ -143,7 +167,7 @@ class WeChatOrchardDropApp {
   }
 
   get paused() {
-    return this.showTitle || this.showAgeModal || this.userPaused || this.systemPaused;
+    return this.showTitle || this.showAgeModal || this.showRankModal || this.userPaused || this.systemPaused;
   }
 
   get musicMuted() {
@@ -182,12 +206,56 @@ class WeChatOrchardDropApp {
     this.lastTickSec = Math.ceil(this.dropWarnAt) + 1;
   }
 
+  _loadRankEntries() {
+    const raw = this.platform.loadData(STORAGE_RANK_KEY, []);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((r) => r && Number(r.score) > 0)
+      .sort((a, b) => b.score - a.score || a.durationSec - b.durationSec)
+      .slice(0, MAX_RANK_ROWS);
+  }
+
+  _recordCurrentRun() {
+    if (this.score <= 0) {
+      this.lastRunRank = 0;
+      return;
+    }
+    const durationSec = Math.max(1, Math.round(this.runSeconds));
+    const entry = {
+      id: this.runRecordId,
+      score: this.score,
+      level: this.level,
+      durationSec,
+      date: formatShortDate(Date.now()),
+    };
+    const filtered = this.rankEntries.filter((r) => r.id !== this.runRecordId);
+    filtered.push(entry);
+    filtered.sort((a, b) => b.score - a.score || a.durationSec - b.durationSec);
+    this.rankEntries = filtered.slice(0, MAX_RANK_ROWS);
+    this.platform.saveData(STORAGE_RANK_KEY, this.rankEntries);
+
+    const idx = this.rankEntries.findIndex((r) => r.id === this.runRecordId);
+    this.lastRunRank = idx >= 0 ? idx + 1 : 0;
+
+    if (this.score >= this.bestScore) {
+      this.platform.submitCloudRank({
+        score: this.score,
+        level: this.level,
+        durationSec,
+      });
+    }
+  }
+
   _startNewRun(keepTitle = false) {
     this.physics.reset();
     this.effects.reset();
     this.showTitle = Boolean(keepTitle);
     this.showAgeModal = false;
+    this.showRankModal = false;
     this.score = 0;
+    this.runSeconds = 0;
+    this.runRecordId = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    this.lastRunRank = 0;
     this.stageScore = 0;
     this.levelCleared = false;
     this.levelClearModalReady = false;
@@ -262,7 +330,7 @@ class WeChatOrchardDropApp {
       const y = t.clientY;
 
       // 1. 任何弹窗处于打开状态时，仅响应弹窗内按钮
-      if (this.showAgeModal || this.showTitle || this.userPaused || this.gameOver || (this.levelCleared && this.levelClearModalReady)) {
+      if (this.showAgeModal || this.showRankModal || this.showTitle || this.userPaused || this.gameOver || (this.levelCleared && this.levelClearModalReady)) {
         const hitId = this._hitTest(this.modalHits, x, y);
         if (hitId) this._handleButtonAction(hitId);
         return;
@@ -334,6 +402,28 @@ class WeChatOrchardDropApp {
       this.lastFrameTime = Date.now();
       return;
     }
+    if (id === 'open_rank') {
+      this.showRankModal = true;
+      this.touchActiveInCrate = false;
+      if (this.rankTab === 'friends') {
+        this.platform.openFriendRank(560, 520);
+      }
+      return;
+    }
+    if (id === 'close_rank') {
+      this.showRankModal = false;
+      this.lastFrameTime = Date.now();
+      return;
+    }
+    if (id === 'rank_tab_personal') {
+      this.rankTab = 'personal';
+      return;
+    }
+    if (id === 'rank_tab_friends') {
+      this.rankTab = 'friends';
+      this.platform.openFriendRank(560, 520);
+      return;
+    }
     if (id === 'pause') {
       if (!this.gameOver && !this.levelCleared) {
         this.userPaused = !this.userPaused;
@@ -361,6 +451,7 @@ class WeChatOrchardDropApp {
       return;
     }
     if (id === 'restart' || id === 'play_again') {
+      if (this.score > 0) this._recordCurrentRun();
       this.userPaused = false;
       if (this.score >= 120) {
         await this.platform.showInterstitialAd();
@@ -628,6 +719,7 @@ class WeChatOrchardDropApp {
     this.gameOver = true;
     this.sliceMode = false;
     this.touchActiveInCrate = false;
+    this._recordCurrentRun();
     this.sound.playGameOver();
     this.platform.vibrateShort('heavy');
   }
@@ -649,6 +741,7 @@ class WeChatOrchardDropApp {
     this.elapsed += dt;
 
     if (!this.gameOver && !this.levelCleared) {
+      this.runSeconds += dt;
       if (this.dropCooldown > 0) {
         this.dropCooldown = Math.max(0, this.dropCooldown - dt);
       } else if (!this.sliceMode) {
@@ -696,6 +789,8 @@ class WeChatOrchardDropApp {
 
     if (this.showAgeModal) {
       UI.drawAgeRatingModal(ctx, this.layout, this.modalHits);
+    } else if (this.showRankModal) {
+      UI.drawRankModal(ctx, this.layout, this, this.modalHits);
     } else if (this.showTitle) {
       UI.drawTitleOverlay(ctx, this.layout, this, this.modalHits);
     } else if (this.userPaused) {
