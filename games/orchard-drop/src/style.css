@@ -41,6 +41,20 @@ body {
   font-family: "Fredoka", "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
   color: var(--ink-primary);
   background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 62%, var(--sky-bottom) 100%);
+  transition: background 0.6s ease;
+}
+
+/* Warm seasonal orchard sky shifts as player clears levels */
+body[data-level-theme="2"] {
+  background: linear-gradient(180deg, #fff1de 0%, #fbd1a2 58%, #f3a974 100%);
+}
+
+body[data-level-theme="3"] {
+  background: linear-gradient(180deg, #ffece8 0%, #f9c4b8 58%, #ec998b 100%);
+}
+
+body[data-level-theme="4"] {
+  background: linear-gradient(180deg, #f3f9e6 0%, #d4ebb3 58%, #a6d482 100%);
 }
 
 /* Soft sunlit orchard backdrop hills */
@@ -103,14 +117,14 @@ body {
 .side-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   height: min(636px, calc(100vh - 32px));
   justify-content: space-between;
 }
 
 .brand-header {
   text-align: center;
-  padding: 6px 4px 2px;
+  padding: 4px 4px 0;
 }
 
 .brand-title {
@@ -124,8 +138,8 @@ body {
 }
 
 .brand-sub {
-  margin: 4px 0 0;
-  font-size: 12.5px;
+  margin: 3px 0 0;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -136,7 +150,7 @@ body {
   background: var(--cream-panel);
   border: 2.5px solid rgba(158, 93, 46, 0.25);
   border-radius: var(--radius-lg);
-  padding: 14px 16px;
+  padding: 13px 15px;
   box-shadow: var(--shadow-card);
   backdrop-filter: blur(6px);
 }
@@ -144,7 +158,64 @@ body {
 .score-block {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+
+.level-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.level-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f5b922 0%, #e09107 100%);
+  color: #4a2406;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+}
+
+.diff-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(235, 107, 28, 0.13);
+  color: var(--accent-warm-dark);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.stage-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stage-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(158, 93, 46, 0.15);
+  overflow: hidden;
+}
+
+.stage-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f5b922 0%, #eb6b1c 100%);
+  transition: width 0.28s ease;
 }
 
 .stat-row {
@@ -162,7 +233,7 @@ body {
 }
 
 .stat-value {
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 800;
   line-height: 1;
   color: var(--ink-primary);
@@ -208,7 +279,7 @@ body {
 
 .evolution-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
   align-content: start;
 }
@@ -218,6 +289,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  min-width: 0;
+  overflow: hidden;
   padding: 5px 2px;
   border-radius: 12px;
   background: rgba(253, 232, 195, 0.42);
@@ -962,6 +1035,33 @@ body {
   transition: width 1.15s linear;
 }
 
+.modal-card--level {
+  border-color: var(--accent-gold);
+}
+
+.level-diff-box {
+  background: #fff3da;
+  border: 2px solid rgba(240, 168, 24, 0.45);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.level-diff-box strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--accent-warm-dark);
+}
+
+.level-diff-box span {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
 /* Mobile & Portrait Layout */
 @media (max-width: 860px) {
   .app-shell {
@@ -978,6 +1078,8 @@ body {
   }
 
   .mobile-bar {
+    position: relative;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -986,9 +1088,41 @@ body {
     background: var(--cream-panel);
     border: 2px solid rgba(158, 93, 46, 0.25);
     border-radius: 16px;
-    padding: 7px 11px;
+    padding: 7px 11px 9px;
     box-shadow: 0 4px 12px rgba(107, 59, 27, 0.12);
     gap: 8px;
+  }
+
+  .mobile-lv-tag {
+    font-style: normal;
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #f5b922;
+    color: #4a2406;
+    font-size: 8.5px;
+    font-weight: 800;
+    margin-right: 2px;
+  }
+
+  .mobile-goal-val {
+    color: var(--accent-gold-dark);
+  }
+
+  .mobile-progress-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: rgba(158, 93, 46, 0.14);
+  }
+
+  .mobile-progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #f5b922 0%, #eb6b1c 100%);
+    transition: width 0.28s ease;
   }
 
   .mobile-scores {

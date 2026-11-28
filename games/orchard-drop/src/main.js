@@ -12,8 +12,29 @@ const STORAGE_BEST_KEY = 'orchard_drop_best_v1';
 const STORAGE_SFX_MUTE_KEY = 'orchard_drop_mute_v1';
 const STORAGE_BGM_MUTE_KEY = 'orchard_drop_bgm_mute_v1';
 
-const DROP_TIMER_MAX = 10.0;
-const DROP_TIMER_WARN = 5.0;
+const BASE_STAGE_GOAL = 10000;
+const STAGE_GOAL_GROWTH = 1.5;   // +50% score needed each subsequent level
+const DIFFICULTY_GROWTH = 1.3;   // +30% difficulty each subsequent level
+const BASE_DROP_TIMER = 10.0;    // Level 1 auto-drop countdown (seconds)
+
+function getStageTarget(level) {
+  return Math.round(BASE_STAGE_GOAL * Math.pow(STAGE_GOAL_GROWTH, Math.max(0, level - 1)));
+}
+
+function getDifficultyFactor(level) {
+  return Math.pow(DIFFICULTY_GROWTH, Math.max(0, level - 1));
+}
+
+function getLevelDropTimer(level) {
+  const diff = getDifficultyFactor(level);
+  return Math.max(3.0, Math.round((BASE_DROP_TIMER / diff) * 10) / 10);
+}
+
+function formatCompact(n) {
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(n);
+}
 
 class OrchardDropGame {
   constructor() {
@@ -59,7 +80,13 @@ class OrchardDropGame {
       onDangerOverflow: () => this.triggerGameOver(),
     });
 
-    // Game state
+    // Game & Level progression state
+    this.level = 1;
+    this.stageScore = 0;
+    this.stageTarget = getStageTarget(1);
+    this.difficultyFactor = 1.0;
+    this.levelCleared = false;
+
     this.score = 0;
     this.bestScore = Number(this.sdk.loadData(STORAGE_BEST_KEY, 0)) || 0;
     this.newBestThisRun = false;
@@ -74,8 +101,10 @@ class OrchardDropGame {
     this.currentTier = 0;
     this.nextTier = 1;
     this.dropCooldown = 0;
-    this.dropTimer = DROP_TIMER_MAX;
-    this.lastTickSec = Math.ceil(DROP_TIMER_WARN) + 1;
+    this.dropTimerMax = BASE_DROP_TIMER;
+    this.dropWarnAt = 5.0;
+    this.dropTimer = BASE_DROP_TIMER;
+    this.lastTickSec = 6;
 
     this.comboCount = 0;
     this.comboTimer = 0;
@@ -119,10 +148,16 @@ class OrchardDropGame {
 
   _cacheUI() {
     this.ui = {
+      levelBadge: document.getElementById('levelBadge'),
+      diffBadge: document.getElementById('diffBadge'),
+      stageProgressText: document.getElementById('stageProgressText'),
+      stageProgressFill: document.getElementById('stageProgressFill'),
+      mobileLevelBadge: document.getElementById('mobileLevelBadge'),
+      mobileGoal: document.getElementById('mobileGoal'),
+      mobileStageBar: document.getElementById('mobileStageBar'),
       scoreValue: document.getElementById('scoreValue'),
       bestValue: document.getElementById('bestValue'),
       mobileScore: document.getElementById('mobileScore'),
-      mobileBest: document.getElementById('mobileBest'),
       nextCanvas: document.getElementById('nextCanvas'),
       mobileNextCanvas: document.getElementById('mobileNextCanvas'),
       nextName: document.getElementById('nextName'),
@@ -165,6 +200,12 @@ class OrchardDropGame {
       shareReviveBtn: document.getElementById('shareReviveBtn'),
       reviveBtn: document.getElementById('reviveBtn'),
       playAgainBtn: document.getElementById('playAgainBtn'),
+      levelClearModal: document.getElementById('levelClearModal'),
+      levelClearTitle: document.getElementById('levelClearTitle'),
+      lcTotalScore: document.getElementById('lcTotalScore'),
+      lcNextGoal: document.getElementById('lcNextGoal'),
+      lcDiffNote: document.getElementById('lcDiffNote'),
+      nextLevelBtn: document.getElementById('nextLevelBtn'),
       toastBanner: document.getElementById('toastBanner'),
     };
   }
@@ -235,7 +276,7 @@ class OrchardDropGame {
 
     this.canvas.addEventListener('pointerdown', (e) => {
       this.sound.unlock();
-      if (this.paused || this.gameOver) return;
+      if (this.paused || this.gameOver || this.levelCleared) return;
       const pos = getCanvasPos(e.clientX, e.clientY);
 
       if (this.sliceMode) {
@@ -254,7 +295,7 @@ class OrchardDropGame {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
-      if (this.paused || this.gameOver) return;
+      if (this.paused || this.gameOver || this.levelCleared) return;
       const pos = getCanvasPos(e.clientX, e.clientY);
       if (this.sliceMode) {
         const hit = this.physics.findBodyAt(pos.x, pos.y);
@@ -265,7 +306,7 @@ class OrchardDropGame {
     });
 
     this.canvas.addEventListener('pointerup', (e) => {
-      if (this.paused || this.gameOver) return;
+      if (this.paused || this.gameOver || this.levelCleared) return;
       if (this.sliceMode) return;
       if (this.pointerDown) {
         this.pointerDown = false;
@@ -286,11 +327,11 @@ class OrchardDropGame {
         this._setSliceMode(false);
         return;
       }
-      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && !this.gameOver) {
+      if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && !e.repeat && !this.gameOver && !this.levelCleared) {
         this.setUserPaused(!this.userPaused);
         return;
       }
-      if (this.paused || this.gameOver) return;
+      if (this.paused || this.gameOver || this.levelCleared) return;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') this.keysDown.left = true;
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keysDown.right = true;
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown') {
@@ -312,7 +353,7 @@ class OrchardDropGame {
     // Pause / Resume
     const togglePause = () => {
       this.sound.unlock();
-      if (this.gameOver) return;
+      if (this.gameOver || this.levelCleared) return;
       this.setUserPaused(!this.userPaused);
     };
     this.ui.pauseBtn.addEventListener('click', togglePause);
@@ -393,10 +434,16 @@ class OrchardDropGame {
         this._performRevive('ad');
       }
     });
+
+    // 4. Advance to Next Level after Stage Clear
+    this.ui.nextLevelBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      this._advanceToNextLevel();
+    });
   }
 
   setUserPaused(paused) {
-    if (this.gameOver && paused) return;
+    if ((this.gameOver || this.levelCleared) && paused) return;
     this.userPaused = Boolean(paused);
     this.pointerDown = false;
     this.keysDown.left = false;
@@ -419,15 +466,38 @@ class OrchardDropGame {
     }
   }
 
+  _applyLevelConfig(level) {
+    this.level = level;
+    this.stageTarget = getStageTarget(level);
+    this.difficultyFactor = getDifficultyFactor(level);
+    this.dropTimerMax = getLevelDropTimer(level);
+    this.dropWarnAt = Math.min(5.0, this.dropTimerMax * 0.5);
+
+    this.physics.setDifficulty(level);
+    this.sound.setTempo(106 + Math.min(26, (level - 1) * 6));
+
+    // Shift sunlit orchard theme per level (cycles 4 warm palettes)
+    const themeIdx = ((level - 1) % 4) + 1;
+    document.body.dataset.levelTheme = String(themeIdx);
+
+    if (level >= 2) this.unlockedTiers.add(5);
+    if (level >= 4) this.unlockedTiers.add(6);
+
+    this._resetDropTimer();
+    this._syncLevelUI();
+  }
+
   _resetDropTimer() {
-    this.dropTimer = DROP_TIMER_MAX;
-    this.lastTickSec = Math.ceil(DROP_TIMER_WARN) + 1;
+    this.dropTimer = this.dropTimerMax;
+    this.lastTickSec = Math.ceil(this.dropWarnAt) + 1;
   }
 
   _startNewRun(isInitial = false) {
     this.physics.reset();
     this.effects.reset();
     this.score = 0;
+    this.stageScore = 0;
+    this.levelCleared = false;
     this.newBestThisRun = false;
     this.gameOver = false;
     this.userPaused = false;
@@ -435,7 +505,6 @@ class OrchardDropGame {
     this.comboCount = 0;
     this.comboTimer = 0;
     this.dropCooldown = 0;
-    this._resetDropTimer();
 
     this.adRevivesUsed = 0;
     this.shareBonusClaimed = false;
@@ -444,9 +513,10 @@ class OrchardDropGame {
 
     this.freeCharges = { shake: 1, slice: 1, swap: 1 };
     this.unlockedTiers = new Set([0, 1, 2, 3, 4]);
+    this._applyLevelConfig(1);
 
     this.currentTier = Math.floor(Math.random() * 3);
-    this.nextTier = pickRandomDropTier();
+    this.nextTier = pickRandomDropTier(this.level);
     this.aimX = JAR.width / 2;
 
     if (!isInitial) {
@@ -459,6 +529,7 @@ class OrchardDropGame {
     this.ui.mobilePauseBtn.classList.remove('is-off');
     this.ui.pauseLabel.textContent = 'Pause';
     this.ui.gameOverModal.classList.add('hidden');
+    this.ui.levelClearModal.classList.add('hidden');
     this._syncSystemAudioMute();
     this._syncScores(false);
     this._syncNextPreview();
@@ -468,7 +539,7 @@ class OrchardDropGame {
   }
 
   dropCurrentFruit(autoDropped = false) {
-    if (this.dropCooldown > 0 || this.gameOver || this.paused || this.sliceMode) return;
+    if (this.dropCooldown > 0 || this.gameOver || this.levelCleared || this.paused || this.sliceMode) return;
 
     if (!this.hasDroppedOnce) {
       this.hasDroppedOnce = true;
@@ -486,8 +557,8 @@ class OrchardDropGame {
     this.sound.playDrop();
 
     this.currentTier = this.nextTier;
-    this.nextTier = pickRandomDropTier();
-    this.dropCooldown = 0.42;
+    this.nextTier = pickRandomDropTier(this.level);
+    this.dropCooldown = Math.max(0.28, 0.42 / Math.sqrt(this.difficultyFactor));
     this._resetDropTimer();
 
     const r = FRUITS[this.currentTier].radius;
@@ -521,21 +592,90 @@ class OrchardDropGame {
   }
 
   handleSuperHarvest(x, y) {
-    this._addScore(1000);
+    this._addScore(4096);
     this.sound.playFanfare();
-    this.effects.spawnCelebration(x, y, 'SUPER HARVEST +1000!');
+    this.effects.spawnCelebration(x, y, 'SUPER HARVEST +4096!');
     this.effects.triggerShake(13, 0.4);
     this.sdk.happytime();
   }
 
   _addScore(delta) {
     this.score += delta;
+    this.stageScore += delta;
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
       this.newBestThisRun = true;
       this.sdk.saveData(STORAGE_BEST_KEY, this.bestScore);
     }
     this._syncScores(true);
+
+    if (!this.levelCleared && !this.gameOver && this.stageScore >= this.stageTarget) {
+      this._triggerLevelClear();
+    }
+  }
+
+  _triggerLevelClear() {
+    this.levelCleared = true;
+    this._setSliceMode(false);
+    this.pointerDown = false;
+    this.keysDown.left = false;
+    this.keysDown.right = false;
+
+    this.sound.playLevelClear();
+    this.effects.spawnCelebration(JAR.width / 2, JAR.height * 0.38, `LEVEL ${this.level} CLEAR!`);
+    this.effects.triggerShake(9, 0.3);
+    this.sdk.happytime();
+    this.sdk.gameplayStop();
+
+    const nextLv = this.level + 1;
+    const nextGoal = getStageTarget(nextLv);
+    const nextDiff = getDifficultyFactor(nextLv);
+    const nextTimer = getLevelDropTimer(nextLv);
+
+    this.ui.levelClearTitle.textContent = `Level ${this.level} Cleared!`;
+    this.ui.lcTotalScore.textContent = this.score.toLocaleString();
+    this.ui.lcNextGoal.textContent = nextGoal.toLocaleString();
+    this.ui.lcDiffNote.innerHTML = `<strong>Level ${nextLv} · Difficulty +30% (${nextDiff.toFixed(1)}×)</strong><span>Timer ${nextTimer}s · Faster Physics · Power-Ups Refilled!</span>`;
+    this.ui.nextLevelBtn.textContent = `Enter Level ${nextLv} ▶`;
+
+    setTimeout(() => {
+      if (this.levelCleared && !this.gameOver) {
+        this.ui.levelClearModal.classList.remove('hidden');
+      }
+    }, 450);
+  }
+
+  async _advanceToNextLevel() {
+    if (!this.levelCleared) return;
+    await this.sdk.showMidgameAd();
+
+    this.physics.reset();
+    this.effects.reset();
+    this.stageScore = 0;
+    this.levelCleared = false;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.dropCooldown = 0;
+
+    // Reward player by refilling 1 free charge of each power-up for the harder stage!
+    this.freeCharges = {
+      shake: Math.max(1, this.freeCharges.shake),
+      slice: Math.max(1, this.freeCharges.slice),
+      swap: Math.max(1, this.freeCharges.swap),
+    };
+
+    this._applyLevelConfig(this.level + 1);
+    this.currentTier = pickRandomDropTier(this.level);
+    this.nextTier = pickRandomDropTier(this.level);
+    this.aimX = JAR.width / 2;
+
+    this.ui.levelClearModal.classList.add('hidden');
+    this._syncScores(false);
+    this._syncNextPreview();
+    this._syncPowerUpBadges();
+    this._syncEvolutionLadder();
+    this._showToast(`Level ${this.level} Started · Difficulty ${this.difficultyFactor.toFixed(1)}×!`);
+    this.sdk.gameplayStart();
   }
 
   async _handleShareBonus(reviveNow = false) {
@@ -570,7 +710,7 @@ class OrchardDropGame {
 
   async _usePowerUp(kind) {
     this.sound.unlock();
-    if (this.paused || this.gameOver) return;
+    if (this.paused || this.gameOver || this.levelCleared) return;
 
     if (kind === 'slice' && this.sliceMode) {
       this._setSliceMode(false);
@@ -613,13 +753,13 @@ class OrchardDropGame {
     } else if (kind === 'swap') {
       const tmp = this.currentTier;
       this.currentTier = this.nextTier;
-      this.nextTier = tmp === this.currentTier ? pickRandomDropTier() : tmp;
+      this.nextTier = tmp === this.currentTier ? pickRandomDropTier(this.level) : tmp;
       const r = FRUITS[this.currentTier].radius;
       this.aimX = Math.max(JAR.wallPad + r + 2, Math.min(JAR.width - JAR.wallPad - r - 2, this.aimX));
-      // Give a fair minimum 5s window when swapping in the final seconds
-      if (this.dropTimer < DROP_TIMER_WARN) {
-        this.dropTimer = Math.max(this.dropTimer, DROP_TIMER_WARN + 0.5);
-        this.lastTickSec = Math.ceil(DROP_TIMER_WARN) + 1;
+      // Give a fair buffer above red warning threshold when swapping late
+      if (this.dropTimer < this.dropWarnAt) {
+        this.dropTimer = Math.min(this.dropTimerMax, this.dropWarnAt + 0.6);
+        this.lastTickSec = Math.ceil(this.dropWarnAt) + 1;
       }
       this.sound.playSwap();
       this._syncNextPreview();
@@ -648,7 +788,7 @@ class OrchardDropGame {
   }
 
   triggerGameOver() {
-    if (this.gameOver) return;
+    if (this.gameOver || this.levelCleared) return;
     this.gameOver = true;
     this._setSliceMode(false);
     this.sound.playGameOver();
@@ -690,13 +830,29 @@ class OrchardDropGame {
     }, 2600);
   }
 
+  _syncLevelUI() {
+    this.ui.levelBadge.textContent = `LEVEL ${this.level}`;
+    this.ui.diffBadge.textContent = `${this.difficultyFactor.toFixed(1)}× Speed`;
+    this.ui.mobileLevelBadge.textContent = `LV.${this.level}`;
+    this.ui.mobileGoal.textContent = formatCompact(this.stageTarget);
+    this._syncStageProgress();
+  }
+
+  _syncStageProgress() {
+    const clamped = Math.min(this.stageScore, this.stageTarget);
+    const pct = Math.max(0, Math.min(100, (clamped / this.stageTarget) * 100));
+    this.ui.stageProgressText.textContent = `${clamped.toLocaleString()} / ${this.stageTarget.toLocaleString()}`;
+    this.ui.stageProgressFill.style.width = `${pct.toFixed(1)}%`;
+    this.ui.mobileStageBar.style.width = `${pct.toFixed(1)}%`;
+  }
+
   _syncScores(animate) {
     const s = this.score.toLocaleString();
     const b = this.bestScore.toLocaleString();
     this.ui.scoreValue.textContent = s;
     this.ui.bestValue.textContent = b;
     this.ui.mobileScore.textContent = s;
-    this.ui.mobileBest.textContent = b;
+    this._syncStageProgress();
 
     if (animate) {
       this.ui.scoreValue.classList.remove('bump');
@@ -793,7 +949,7 @@ class OrchardDropGame {
     if (!this.paused) {
       this.elapsed += rawDt;
 
-      if (!this.gameOver) {
+      if (!this.gameOver && !this.levelCleared) {
         // Keyboard aiming
         const moveSpeed = 320;
         if (this.keysDown.left) this.aimX -= moveSpeed * rawDt;
@@ -807,10 +963,10 @@ class OrchardDropGame {
           if (this.comboTimer <= 0) this.comboCount = 0;
         }
 
-        // 10-second auto-drop countdown (pauses during Slice Mode & drop cooldown)
+        // Dynamic auto-drop countdown (10s Lv.1, +30% faster each level; pauses during Slice Mode)
         if (!this.sliceMode && this.dropCooldown <= 0.08) {
           this.dropTimer = Math.max(0, this.dropTimer - rawDt);
-          if (this.dropTimer <= DROP_TIMER_WARN && this.dropTimer > 0) {
+          if (this.dropTimer <= this.dropWarnAt && this.dropTimer > 0) {
             const secLeft = Math.ceil(this.dropTimer);
             if (secLeft < this.lastTickSec && secLeft >= 1) {
               this.lastTickSec = secLeft;
@@ -861,14 +1017,14 @@ class OrchardDropGame {
   }
 
   _drawDropTimerHud(ctx) {
-    if (this.gameOver) return;
+    if (this.gameOver || this.levelCleared) return;
 
     const secs = Math.max(0, Math.ceil(this.dropTimer));
-    const isWarn = this.dropTimer <= DROP_TIMER_WARN;
-    const frac = Math.max(0, Math.min(1, this.dropTimer / DROP_TIMER_MAX));
+    const isWarn = this.dropTimer <= this.dropWarnAt;
+    const frac = Math.max(0, Math.min(1, this.dropTimer / this.dropTimerMax));
     const pulse = isWarn ? 1 + 0.08 * Math.abs(Math.sin(this.elapsed * Math.PI * 2.2)) : 1;
 
-    // Top-right 10s Countdown Pill inside drop zone
+    // Top-right Countdown Pill inside drop zone
     const pillW = 68;
     const pillH = 28;
     const cx = JAR.width - JAR.wallPad - 8 - pillW / 2;
@@ -878,7 +1034,6 @@ class OrchardDropGame {
     ctx.translate(cx, cy);
     ctx.scale(pulse, pulse);
 
-    // Pill background
     ctx.beginPath();
     this._roundedRectPath(ctx, -pillW / 2, -pillH / 2, pillW, pillH, 14);
     ctx.fillStyle = isWarn ? '#DF3B3B' : 'rgba(255, 251, 242, 0.92)';
@@ -887,7 +1042,6 @@ class OrchardDropGame {
     ctx.strokeStyle = isWarn ? '#A11D1D' : 'rgba(158, 93, 46, 0.34)';
     ctx.stroke();
 
-    // Mini radial progress ring on left of pill
     const ringX = -pillW / 2 + 15;
     ctx.beginPath();
     ctx.arc(ringX, 0, 8, 0, Math.PI * 2);
@@ -902,7 +1056,6 @@ class OrchardDropGame {
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Countdown number text
     ctx.font = '800 13.5px "Fredoka", "Nunito", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -910,7 +1063,7 @@ class OrchardDropGame {
     ctx.fillText(`${secs}s`, 10, 0.5);
     ctx.restore();
 
-    // Top-left Extra Chance Shield Badge (if player unlocked via Share)
+    // Top-left Extra Chance Shield Badge (if unlocked via Share) OR Level pill on Level 2+
     if (this.extraChances > 0) {
       const bw = 96;
       const bh = 26;
@@ -930,6 +1083,25 @@ class OrchardDropGame {
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText('★ +1 CHANCE', 0, 0.5);
       ctx.restore();
+    } else if (this.level >= 2) {
+      const bw = 72;
+      const bh = 26;
+      const bx = JAR.wallPad + 8 + bw / 2;
+      ctx.save();
+      ctx.translate(bx, cy);
+      ctx.beginPath();
+      this._roundedRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 13);
+      ctx.fillStyle = 'rgba(245, 185, 34, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(186, 120, 5, 0.65)';
+      ctx.stroke();
+      ctx.font = '800 11.5px "Fredoka", "Nunito", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#4A2406';
+      ctx.fillText(`LV.${this.level}`, 0, 0.5);
+      ctx.restore();
     }
   }
 
@@ -943,21 +1115,23 @@ class OrchardDropGame {
     const shake = this.effects.getShakeOffset();
     ctx.translate(shake.x, shake.y);
 
+    const dangerY = this.physics.dangerY;
+
     // Subtle wooden plank inner wall tint
     ctx.fillStyle = 'rgba(201, 134, 76, 0.09)';
     ctx.fillRect(0, 0, JAR.wallPad, JAR.height);
     ctx.fillRect(JAR.width - JAR.wallPad, 0, JAR.wallPad, JAR.height);
     ctx.fillRect(0, JAR.height - JAR.floorPad, JAR.width, JAR.floorPad);
 
-    // Top drop zone tint (soft red alert glow when <= 5s!)
-    const isDropWarn = !this.gameOver && !this.sliceMode && this.dropTimer <= DROP_TIMER_WARN;
+    // Top drop zone tint (soft red alert glow when in final warning half!)
+    const isDropWarn = !this.gameOver && !this.levelCleared && !this.sliceMode && this.dropTimer <= this.dropWarnAt;
     const warnFlash = isDropWarn ? 0.5 + 0.5 * Math.sin(this.elapsed * 12) : 0;
     ctx.fillStyle = isDropWarn
       ? `rgba(223, 59, 59, ${0.09 + warnFlash * 0.09})`
       : 'rgba(253, 224, 176, 0.28)';
-    ctx.fillRect(JAR.wallPad, 0, JAR.width - JAR.wallPad * 2, JAR.dangerY);
+    ctx.fillRect(JAR.wallPad, 0, JAR.width - JAR.wallPad * 2, dangerY);
 
-    // Danger dashed line
+    // Danger dashed line (lowers slightly on higher levels!)
     const danger = this.physics.maxDangerRatio;
     const pulse = danger > 0.15 ? 0.5 + 0.5 * Math.sin(this.elapsed * 14) : 0;
     ctx.save();
@@ -968,30 +1142,30 @@ class OrchardDropGame {
         ? `rgba(223, 59, 59, ${0.55 + pulse * 0.45})`
         : 'rgba(158, 93, 46, 0.28)';
     ctx.beginPath();
-    ctx.moveTo(JAR.wallPad + 4, JAR.dangerY);
-    ctx.lineTo(JAR.width - JAR.wallPad - 4, JAR.dangerY);
+    ctx.moveTo(JAR.wallPad + 4, dangerY);
+    ctx.lineTo(JAR.width - JAR.wallPad - 4, dangerY);
     ctx.stroke();
     ctx.restore();
 
     // Danger countdown bar when a fruit sits over the line
-    if (danger > 0.18 && !this.gameOver) {
+    if (danger > 0.18 && !this.gameOver && !this.levelCleared) {
       const barW = (JAR.width - 48) * danger;
       ctx.fillStyle = 'rgba(223, 59, 59, 0.18)';
-      ctx.fillRect(24, JAR.dangerY - 6, JAR.width - 48, 4);
+      ctx.fillRect(24, dangerY - 6, JAR.width - 48, 4);
       ctx.fillStyle = '#DF3B3B';
-      ctx.fillRect(24, JAR.dangerY - 6, barW, 4);
+      ctx.fillRect(24, dangerY - 6, barW, 4);
     }
 
-    // Aim drop guide & held fruit (with red warning ring & shiver at <= 5s!)
-    if (!this.gameOver && !this.sliceMode && this.dropCooldown <= 0.08) {
+    // Aim drop guide & held fruit (with red warning ring & shiver in warning zone!)
+    if (!this.gameOver && !this.levelCleared && !this.sliceMode && this.dropCooldown <= 0.08) {
       const curFruit = FRUITS[this.currentTier];
       const sprite = this.sprites[this.currentTier];
       const bob = Math.sin(this.elapsed * 4.2) * 2.5;
-      const shiver = isDropWarn && this.dropTimer <= 3.0 ? Math.sin(this.elapsed * 52) * 2.6 : 0;
+      const shiver = isDropWarn && this.dropTimer <= Math.min(3.0, this.dropWarnAt * 0.65) ? Math.sin(this.elapsed * 52) * 2.6 : 0;
       const drawX = this.aimX + shiver;
       const dropY = JAR.dropY + bob;
 
-      // Vertical drop guideline (turns vivid red in final 5 seconds!)
+      // Vertical drop guideline (turns vivid red in warning zone!)
       ctx.save();
       ctx.setLineDash([5, 6]);
       ctx.strokeStyle = isDropWarn
@@ -1004,9 +1178,9 @@ class OrchardDropGame {
       ctx.stroke();
       ctx.restore();
 
-      // Red countdown halo around the held fruit when <= 5s
+      // Red countdown halo around the held fruit
       if (isDropWarn) {
-        const warnFrac = Math.max(0, this.dropTimer / DROP_TIMER_WARN);
+        const warnFrac = Math.max(0, this.dropTimer / this.dropWarnAt);
         ctx.save();
         ctx.translate(drawX, dropY);
         ctx.beginPath();

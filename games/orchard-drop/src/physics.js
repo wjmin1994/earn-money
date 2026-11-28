@@ -27,12 +27,24 @@ export class PhysicsWorld {
     this.substeps = 8;
     this.restitution = 0.18;
     this.dangerGraceSec = 2.4;
+    this.dangerY = JAR.dangerY;
     this.maxDangerRatio = 0;
 
     this.onMerge = callbacks.onMerge || (() => {});
     this.onSuperHarvest = callbacks.onSuperHarvest || (() => {});
     this.onCollide = callbacks.onCollide || (() => {});
     this.onDangerOverflow = callbacks.onDangerOverflow || (() => {});
+  }
+
+  /**
+   * Apply compound +30% difficulty scaling per level: diff = 1.3^(level - 1)
+   */
+  setDifficulty(level = 1) {
+    const diff = Math.pow(1.3, Math.max(0, level - 1));
+    this.gravity = Math.min(2550, Math.round(1580 * (1 + (diff - 1) * 0.22)));
+    this.restitution = Math.min(0.38, 0.18 + (diff - 1) * 0.065);
+    this.dangerGraceSec = Math.max(0.85, 2.4 / diff);
+    this.dangerY = JAR.dangerY + Math.min(54, (level - 1) * 10);
   }
 
   reset() {
@@ -284,7 +296,7 @@ export class PhysicsWorld {
 
       // Check danger line only for settled/collided fruits
       const eligible = b.hasCollided || b.age > 0.95;
-      if (eligible && b.y - b.r < JAR.dangerY) {
+      if (eligible && b.y - b.r < this.dangerY) {
         b.aboveLineTime += dt;
         const ratio = Math.min(1, b.aboveLineTime / this.dangerGraceSec);
         if (ratio > highestRatio) highestRatio = ratio;

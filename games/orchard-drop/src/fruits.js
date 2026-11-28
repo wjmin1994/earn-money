@@ -127,14 +127,29 @@ export const FRUITS = [
   },
 ];
 
-export const MAX_DROP_TIER = 4; // Cherry .. Lemon can be dropped directly
+export const MAX_DROP_TIER = 4; // Level 1 drops Cherry .. Lemon
 
-export function pickRandomDropTier() {
+export function pickRandomDropTier(level = 1) {
+  // Level 1: Tiers 0..4; Level 2-3: unlock Tier 5 (Green Apple); Level 4+: unlock Tier 6 (Peach)
+  const maxTier = level >= 4 ? 6 : level >= 2 ? 5 : MAX_DROP_TIER;
+  const boost = Math.max(0, level - 1);
+  const weights = [];
   let total = 0;
-  for (let i = 0; i <= MAX_DROP_TIER; i++) total += FRUITS[i].dropWeight;
+
+  for (let i = 0; i <= maxTier; i++) {
+    let w = FRUITS[i].dropWeight;
+    if (i === 5) w = 4 + Math.min(8, (level - 2) * 3);
+    if (i === 6) w = 2 + Math.min(6, (level - 4) * 2);
+    // Higher levels gradually shift weight from tiny cherries toward bulkier mid-tier fruits
+    if (i <= 1) w = Math.max(10, w - boost * 4.5);
+    else if (i >= 2 && i <= 4) w = w + boost * 3.2;
+    weights.push(w);
+    total += w;
+  }
+
   let roll = Math.random() * total;
-  for (let i = 0; i <= MAX_DROP_TIER; i++) {
-    roll -= FRUITS[i].dropWeight;
+  for (let i = 0; i <= maxTier; i++) {
+    roll -= weights[i];
     if (roll <= 0) return i;
   }
   return 0;

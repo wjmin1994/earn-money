@@ -335,6 +335,16 @@ export class SoundEngine {
     notes.forEach((f, i) => this._tone('triangle', f, f, 0.34, 0.22, i * 0.065));
   }
 
+  setTempo(bpm = 106) {
+    const clamped = Math.max(96, Math.min(138, bpm));
+    this._stepDur = 60 / clamped / 2;
+  }
+
+  playLevelClear() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    notes.forEach((f, i) => this._tone('triangle', f, f, 0.48, 0.25, i * 0.08));
+  }
+
   playFanfare() {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((f, i) => this._tone('triangle', f, f, 0.44, 0.24, i * 0.075));
