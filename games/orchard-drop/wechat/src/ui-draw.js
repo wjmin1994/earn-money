@@ -165,30 +165,9 @@ function drawTopBrandRow(ctx, layout, hitList) {
   const titleW = ctx.measureText(titleText).width;
   ctx.fillText(titleText, sidePad + 2, titleRowY + titleRowH * 0.5);
 
-  // 适龄提示 8+ 绿色合规徽章（点击可查看详细说明）
-  const badgeX = sidePad + titleW + 8;
-  const badgeW = 32;
-  const badgeH = 20;
-  const badgeY = titleRowY + (titleRowH - badgeH) * 0.5;
-  if (badgeX + badgeW < maxRight) {
-    rrPath(ctx, badgeX, badgeY, badgeW, badgeH, 6);
-    ctx.fillStyle = '#3DA338';
-    ctx.fill();
-    ctx.strokeStyle = '#256B24';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    ctx.font = `800 11px ${FONT_FAMILY}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'center';
-    ctx.fillText(CONFIG.ageRating.badge, badgeX + badgeW * 0.5, badgeY + badgeH * 0.5 + 0.5);
-
-    hitList.push({ id: 'age_rating', x: badgeX - 4, y: badgeY - 4, w: badgeW + 8, h: badgeH + 8 });
-  }
-
   // 排行榜快捷金胶囊（位于胶囊左侧安全区）
-  const rankX = badgeX + badgeW + 8;
-  const rankW = 54;
+  const rankX = sidePad + titleW + 10;
+  const rankW = 58;
   const rankH = 22;
   const rankY = titleRowY + (titleRowH - rankH) * 0.5;
   if (rankX + rankW < maxRight) {
@@ -742,10 +721,63 @@ function drawModalCardFrame(ctx, W, H, cardW, cardH, borderColor = '#9E5D2E') {
   return { cx, cy };
 }
 
+/**
+ * 绘制符合国标 T/CADPA 1-2020 规范的绿色立式 8+ 适龄提示标识
+ */
+function drawCadpa8Badge(ctx, x, y, w, h, hitList) {
+  const r = Math.max(5, Math.round(w * 0.14));
+  const greenH = Math.round(h * 0.68);
+  const greenColor = '#28A745';
+
+  ctx.save();
+  // 外框白底圆角矩形
+  rrPath(ctx, x, y, w, h, r);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+
+  // 裁剪区域内绘制上方绿色块
+  ctx.save();
+  rrPath(ctx, x, y, w, h, r);
+  ctx.clip();
+  ctx.fillStyle = greenColor;
+  ctx.fillRect(x, y, w, greenH);
+  ctx.restore();
+
+  // 绿色外描边
+  rrPath(ctx, x, y, w, h, r);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = greenColor;
+  ctx.stroke();
+
+  // 白色大号 "8" 与右上角 "+"
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `900 ${Math.round(w * 0.52)}px ${FONT_FAMILY}`;
+  ctx.fillText('8', x + w * 0.42, y + greenH * 0.42);
+  ctx.font = `900 ${Math.round(w * 0.32)}px ${FONT_FAMILY}`;
+  ctx.fillText('+', x + w * 0.72, y + greenH * 0.32);
+
+  // 绿色区域底部白色 "CADPA"
+  ctx.font = `800 ${Math.max(8, Math.round(w * 0.19))}px ${FONT_FAMILY}`;
+  ctx.fillText('CADPA', x + w * 0.5, y + greenH - Math.round(w * 0.15));
+
+  // 下方白底深黑 "适龄提示"
+  ctx.fillStyle = '#222222';
+  ctx.font = `800 ${Math.max(9, Math.round(w * 0.21))}px ${FONT_FAMILY}`;
+  ctx.fillText('适龄提示', x + w * 0.5, y + greenH + (h - greenH) * 0.52);
+
+  ctx.restore();
+
+  if (hitList) {
+    hitList.push({ id: 'age_rating', x: x - 4, y: y - 4, w: w + 8, h: h + 8 });
+  }
+}
+
 function drawTitleOverlay(ctx, layout, state, modalHits) {
   const { W, H } = layout;
-  const cardW = Math.min(W - 40, 326);
-  const cardH = 382;
+  const cardW = Math.min(W - 36, 332);
+  const cardH = 416;
   const { cx, cy } = drawModalCardFrame(ctx, W, H, cardW, cardH, '#9E5D2E');
 
   ctx.save();
@@ -757,7 +789,7 @@ function drawTitleOverlay(ctx, layout, state, modalHits) {
     const sp = state.sprites[t];
     const sz = sizes[i];
     const px = cx + cardW * 0.5 + xs[i];
-    const py = cy + 62 + (i === 2 ? -6 : 6);
+    const py = cy + 60 + (i === 2 ? -6 : 6);
     ctx.drawImage(sp.canvas, px - sz * 0.5, py - sz * 0.5, sz, sz);
     ctx.save();
     ctx.translate(px, py);
@@ -769,54 +801,55 @@ function drawTitleOverlay(ctx, layout, state, modalHits) {
   ctx.fillStyle = '#6B3B1B';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(CONFIG.gameTitle, cx + cardW * 0.5, cy + 126);
+  ctx.fillText(CONFIG.gameTitle, cx + cardW * 0.5, cy + 124);
 
   ctx.font = `700 13px ${FONT_FAMILY}`;
   ctx.fillStyle = '#875736';
-  ctx.fillText('1万分进第二关 · 每关难度+30% · 合成大西瓜', cx + cardW * 0.5, cy + 154);
+  ctx.fillText('1万分进第二关 · 每关难度+30% · 合成大西瓜', cx + cardW * 0.5, cy + 152);
 
   // 最高分牌
-  rrPath(ctx, cx + 26, cy + 174, cardW - 52, 42, 12);
+  rrPath(ctx, cx + 26, cy + 172, cardW - 52, 40, 12);
   ctx.fillStyle = '#FAEDD6';
   ctx.fill();
   ctx.font = `700 13px ${FONT_FAMILY}`;
   ctx.fillStyle = '#875736';
-  ctx.fillText(`历史最高分：${state.bestScore.toLocaleString()}`, cx + cardW * 0.5, cy + 195);
+  ctx.fillText(`历史最高分：${state.bestScore.toLocaleString()}`, cx + cardW * 0.5, cy + 192);
 
-  drawButton(ctx, cx + 26, cy + 232, cardW - 52, 48, '开始游戏 ▶', 'primary', modalHits, 'start_game');
+  drawButton(ctx, cx + 26, cy + 226, cardW - 52, 48, '开始游戏 ▶', 'primary', modalHits, 'start_game');
 
-  // 排行榜 + 适龄提示 8+ 并排入口
-  const pillW = 104;
-  const pillGap = 12;
-  const rowX = cx + (cardW - pillW * 2 - pillGap) * 0.5;
-  rrPath(ctx, rowX, cy + 294, pillW, 26, 13);
+  // 国标 CADPA 8+ 立式适龄提示标识（宽 46 × 高 58，符合 >= 屏幕短边 1/10 规范）+ 排行榜按钮
+  const badgeW = 46;
+  const badgeH = 58;
+  const badgeX = cx + 26;
+  const badgeY = cy + 288;
+  drawCadpa8Badge(ctx, badgeX, badgeY, badgeW, badgeH, modalHits);
+
+  const rankX = badgeX + badgeW + 14;
+  const rankW = cardW - 52 - badgeW - 14;
+  const rankH = 38;
+  const rankY = badgeY + Math.round((badgeH - rankH) * 0.5);
+  rrPath(ctx, rankX, rankY, rankW, rankH, 14);
   ctx.fillStyle = '#FFF3CC';
   ctx.fill();
   ctx.strokeStyle = '#E09A12';
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
-  ctx.font = `800 11.5px ${FONT_FAMILY}`;
+  ctx.font = `800 13.5px ${FONT_FAMILY}`;
   ctx.fillStyle = '#8F4E00';
-  ctx.fillText('★ 排行榜', rowX + pillW * 0.5, cy + 307);
-  modalHits.push({ id: 'open_rank', x: rowX - 4, y: cy + 290, w: pillW + 8, h: 34 });
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('★ 查看果园排行榜', rankX + rankW * 0.5, rankY + rankH * 0.5);
+  modalHits.push({ id: 'open_rank', x: rankX - 2, y: rankY - 4, w: rankW + 4, h: rankH + 8 });
 
-  const ageX = rowX + pillW + pillGap;
-  rrPath(ctx, ageX, cy + 294, pillW, 26, 13);
-  ctx.fillStyle = '#E8F9E6';
-  ctx.fill();
-  ctx.strokeStyle = '#45A83C';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.font = `800 11.5px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#256B24';
-  ctx.fillText('适龄提示 8+', ageX + pillW * 0.5, cy + 307);
-  modalHits.push({ id: 'age_rating', x: ageX - 4, y: cy + 290, w: pillW + 8, h: 34 });
-
-  // 健康游戏忠告（微信提审合规项）
-  ctx.font = `500 10px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#9E7858';
-  ctx.fillText('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', cx + cardW * 0.5, cy + 340);
-  ctx.fillText('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', cx + cardW * 0.5, cy + 356);
+  // 健康游戏忠告（高对比清晰呈现完整四句）
+  ctx.font = `600 10.5px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#5E3818';
+  ctx.textAlign = 'center';
+  ctx.fillText('健康游戏忠告', cx + cardW * 0.5, cy + 364);
+  ctx.font = `500 10.2px ${FONT_FAMILY}`;
+  ctx.fillStyle = '#6B4322';
+  ctx.fillText('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', cx + cardW * 0.5, cy + 381);
+  ctx.fillText('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', cx + cardW * 0.5, cy + 397);
   ctx.restore();
 }
 
@@ -881,8 +914,8 @@ function drawPauseModal(ctx, layout, state, modalHits) {
   drawButton(ctx, cx + 24, cy + 206, cardW - 48, 40, '重新开始本局', 'cream', modalHits, 'restart');
 
   ctx.font = `700 12px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#3DA338';
-  ctx.fillText('查看适龄提示 (8+)', cx + cardW * 0.5, cy + 276);
+  ctx.fillStyle = '#28A745';
+  ctx.fillText('查看适龄提示说明', cx + cardW * 0.5, cy + 276);
   modalHits.push({ id: 'age_rating', x: cx + 70, y: cy + 260, w: cardW - 140, h: 32 });
   ctx.restore();
 }
