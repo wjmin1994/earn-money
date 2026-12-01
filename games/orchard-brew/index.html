@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Orchard Brew · 果园茶铺 — Cozy Fruit-Tea Sort Puzzle</title>
+    <meta
+      name="description"
+      content="Place 6-cup fruit tea carrier trays onto a sunlit wooden bar, trigger automatic flying-cup chain merges, pack VIP 2x orders, and shatter locked orchard crates!"
+    />
+    <meta name="theme-color" content="#FCEBD0" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FFF8E8' stroke='%239E5D2E' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23F0475B'/%3E%3Ccircle cx='26' cy='26' r='6' fill='%23FF9AA7'/%3E%3Ccircle cx='42' cy='22' r='5' fill='%23FFFDF9' stroke='%23A81C32' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <!-- PLATFORM_SDK_HEAD -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true">
+      <div class="backdrop-sun"></div>
+      <div class="backdrop-hill backdrop-hill--back"></div>
+      <div class="backdrop-hill backdrop-hill--front"></div>
+    </div>
+
+    <main class="app-shell">
+      <!-- Mobile Compact Header -->
+      <header class="mobile-bar">
+        <div class="mobile-scores">
+          <div class="mobile-stat">
+            <span>
+              <em id="mobileLevelBadge" class="mobile-lv-tag">第1关</em>
+              <em id="mobileTime" class="mobile-time-tag">00:00</em>
+            </span>
+            <strong id="mobileScore">0</strong>
+          </div>
+          <div class="mobile-stat">
+            <span data-i18n="best">最高分</span>
+            <strong id="mobileBest" class="mobile-best-val">0</strong>
+          </div>
+        </div>
+        <div class="mobile-icons">
+          <button id="mobileRankBtn" class="icon-pill icon-pill--rank" type="button" aria-label="Leaderboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 21h8"></path>
+              <path d="M12 17v4"></path>
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path>
+              <path d="M7 6H4v2a3 3 0 0 0 3 3"></path>
+              <path d="M17 6h3v2a3 3 0 0 1-3 3"></path>
+            </svg>
+          </button>
+          <button id="mobilePauseBtn" class="icon-pill" type="button" aria-label="Pause">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+          </button>
+          <button id="mobileMusicBtn" class="icon-pill" type="button" aria-label="Toggle Music">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+          </button>
+          <button id="mobileLangBtn" class="icon-pill icon-pill--lang" type="button" aria-label="Switch Language">EN</button>
+          <button id="mobileRestartBtn" class="icon-pill" type="button" aria-label="Restart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="mobile-progress-track" aria-hidden="true">
+          <div id="mobileStageBar" class="mobile-progress-fill"></div>
+        </div>
+      </header>
+
+      <!-- Desktop Left Column: Brand + Scoreboard + Fruit Tea Menu -->
+      <aside class="side-panel side-panel--left">
+        <div class="brand-header">
+          <h1 id="brandTitle" class="brand-title">果园茶铺</h1>
+          <p id="brandSub" class="brand-sub">ORCHARD BREW · 鲜果打包排序</p>
+        </div>
+
+        <section class="panel-card score-block" aria-label="Scoreboard">
+          <div class="level-strip">
+            <span id="levelBadge" class="level-pill">第 1 关</span>
+            <span id="boardSpecBadge" class="spec-pill">4×4 吧台</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label" data-i18n="score">营业额</span>
+            <span id="scoreValue" class="stat-value">0</span>
+          </div>
+          <div class="stage-progress-wrap">
+            <div class="stage-progress-meta">
+              <span data-i18n="stageGoal">本关目标</span>
+              <span id="stageProgressText">0 / 4</span>
+            </div>
+            <div class="stage-progress-track">
+              <div id="stageProgressFill" class="stage-progress-fill"></div>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="mini-stat-grid">
+            <div class="mini-stat">
+              <span class="stat-label" data-i18n="best">最高分</span>
+              <span id="bestValue" class="stat-value stat-value--best">0</span>
+            </div>
+            <div class="mini-stat mini-stat--right">
+              <span class="stat-label" data-i18n="time">用时</span>
+              <span id="timeValue" class="stat-value stat-value--time">00:00</span>
+            </div>
+          </div>
+          <button id="rankBtn" class="rank-trigger-btn" type="button">
+            <span data-i18n="leaderboardBtn">★ 排行榜</span>
+            <span id="rankTopTag" class="rank-trigger-tag">TOP 10</span>
+          </button>
+        </section>
+
+        <section class="panel-card menu-card" aria-label="Tea Menu">
+          <div class="card-title">
+            <span data-i18n="teaMenu">果茶图鉴</span>
+            <span id="menuCount">3 / 8</span>
+          </div>
+          <div id="teaMenuGrid" class="tea-menu-grid"></div>
+        </section>
+      </aside>
+
+      <!-- Center Hero: Wooden Fruit-Tea Bar -->
+      <section class="stage-wrap" aria-label="Game Stage">
+        <div id="barFrame" class="bar-frame">
+          <div class="bar-inner">
+            <canvas id="gameCanvas" width="460" height="672"></canvas>
+
+            <div id="powerBanner" class="power-banner hidden">
+              <span id="powerBannerText">点击任意托盘极速打包</span>
+              <button id="powerCancelBtn" class="power-cancel" type="button" data-i18n="cancel">取消</button>
+            </div>
+
+            <div id="pauseOverlay" class="pause-overlay hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
+              <div class="pause-card">
+                <div class="pause-badge" data-i18n="pausedTitle">已暂停</div>
+                <p id="pauseTimeText" class="pause-sub">用时 00:00 · 进度已保留</p>
+                <button id="resumeBtn" class="btn-primary" type="button" data-i18n="resume">▶ 继续营业</button>
+                <div class="pause-quick-row">
+                  <button id="pauseMusicBtn" class="pause-mini-btn" type="button">♪ 音乐 开</button>
+                  <button id="pauseSfxBtn" class="pause-mini-btn" type="button">🔊 音效 开</button>
+                </div>
+                <button id="pauseRestartBtn" class="pause-link-btn" type="button" data-i18n="restartRun">↻ 重新开始</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile Power-Up Bar -->
+        <div class="mobile-power-bar" aria-label="Mobile Power-Ups">
+          <button id="mBtnRefresh" class="m-power-btn" type="button">
+            <span class="m-power-icon">🔄</span>
+            <span class="m-power-label" data-i18n="pRefreshShort">换一批</span>
+            <span id="mBadgeRefresh" class="power-badge">1</span>
+          </button>
+          <button id="mBtnQuickPack" class="m-power-btn" type="button">
+            <span class="m-power-icon">✨</span>
+            <span class="m-power-label" data-i18n="pPackShort">极速打包</span>
+            <span id="mBadgeQuickPack" class="power-badge">1</span>
+          </button>
+          <button id="mBtnSwap" class="m-power-btn" type="button">
+            <span class="m-power-icon">⇄</span>
+            <span class="m-power-label" data-i18n="pSwapShort">互换</span>
+            <span id="mBadgeSwap" class="power-badge">1</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Desktop Right Column: How-to + Power-Ups + Share + Controls -->
+      <aside class="side-panel side-panel--right">
+        <section class="panel-card guide-card" aria-label="How to Play">
+          <div class="card-title">
+            <span data-i18n="howToPlay">茶铺秘籍</span>
+            <span class="combo-pill" id="bestComboPill">1× MAX</span>
+          </div>
+          <ul class="guide-list">
+            <li data-i18n="tip1">拖拽或点击托盘放入空位，相邻同色自动飞杯汇合</li>
+            <li data-i18n="tip2">凑满 6 杯同色自动封盖出餐，匹配 VIP 订单得双倍分</li>
+            <li data-i18n="tip3">在锁住的木箱旁边打包出餐，可震碎木箱解锁空位</li>
+          </ul>
+        </section>
+
+        <section class="panel-card powerups-card" aria-label="Power-Ups">
+          <button id="btnRefresh" class="power-btn" type="button">
+            <span class="power-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                <path d="M16 16h5v5"></path>
+              </svg>
+            </span>
+            <span class="power-meta">
+              <span class="power-title" data-i18n="pRefreshTitle">换一批</span>
+              <span class="power-desc" data-i18n="pRefreshDesc">重刷底部 3 只托盘</span>
+            </span>
+            <span id="badgeRefresh" class="power-badge">1</span>
+          </button>
+
+          <button id="btnQuickPack" class="power-btn" type="button">
+            <span class="power-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                <path d="m3.3 7 8.7 5 8.7-5"></path>
+                <path d="M12 22V12"></path>
+              </svg>
+            </span>
+            <span class="power-meta">
+              <span class="power-title" data-i18n="pPackTitle">极速打包</span>
+              <span class="power-desc" data-i18n="pPackDesc">任选一格直接打包</span>
+            </span>
+            <span id="badgeQuickPack" class="power-badge">1</span>
+          </button>
+
+          <button id="btnSwap" class="power-btn" type="button">
+            <span class="power-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="17 1 21 5 17 9"></polyline>
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                <polyline points="7 23 3 19 7 15"></polyline>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+              </svg>
+            </span>
+            <span class="power-meta">
+              <span class="power-title" data-i18n="pSwapTitle">托盘互换</span>
+              <span class="power-desc" data-i18n="pSwapDesc">互换两格引发连锁</span>
+            </span>
+            <span id="badgeSwap" class="power-badge">1</span>
+          </button>
+        </section>
+
+        <button id="shareBtn" class="share-banner-btn" type="button">
+          <span class="share-banner-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+            <span id="shareBtnLabel" data-i18n="shareGame">分享好友</span>
+          </span>
+          <span id="shareBtnBadge" class="share-pill">+1 复活</span>
+        </button>
+
+        <div class="utility-row">
+          <button id="pauseBtn" class="util-btn" type="button" title="Pause (P)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+            <span id="pauseLabel" data-i18n="pause">暂停</span>
+          </button>
+          <button id="restartBtn" class="util-btn" type="button" title="Restart">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span data-i18n="reset">重开</span>
+          </button>
+          <button id="musicBtn" class="util-btn" type="button" title="BGM">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+            <span id="musicLabel" data-i18n="bgm">音乐</span>
+          </button>
+          <button id="muteBtn" class="util-btn" type="button" title="SFX">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <span id="muteLabel" data-i18n="sfx">音效</span>
+          </button>
+          <button id="langBtn" class="util-btn util-btn--lang" type="button" title="Switch Chinese / English">
+            <strong id="langToggleText">EN</strong>
+            <span data-i18n="langShort">语言</span>
+          </button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Game Over / Revive Modal -->
+    <div id="gameOverModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-card">
+        <div id="newBestRibbon" class="modal-ribbon hidden" data-i18n="newBest">刷新最高纪录!</div>
+        <h2 id="modalTitle" class="modal-title" data-i18n="counterFull">吧台爆满啦!</h2>
+
+        <div class="modal-scores modal-scores--3">
+          <div class="modal-stat">
+            <div class="modal-stat-label" data-i18n="score">营业额</div>
+            <div id="finalScore" class="modal-stat-val">0</div>
+          </div>
+          <div class="modal-stat">
+            <div class="modal-stat-label" data-i18n="time">用时</div>
+            <div id="finalTime" class="modal-stat-val modal-stat-val--time">00:00</div>
+          </div>
+          <div class="modal-stat">
+            <div class="modal-stat-label" data-i18n="best">最高分</div>
+            <div id="finalBest" class="modal-stat-val">0</div>
+          </div>
+        </div>
+        <div id="finalRankBadge" class="rank-pill hidden">第 1 名 · 已计入榜单!</div>
+
+        <div class="modal-actions">
+          <button id="useExtraChanceBtn" class="btn-extra hidden" type="button">
+            <span>★</span>
+            <span data-i18n="useExtra">使用复活机会 · 清走 4 盒</span>
+          </button>
+          <button id="shareReviveBtn" class="btn-share" type="button">
+            <span>↗</span>
+            <span data-i18n="shareRevive">分享好友 · 免费复活</span>
+          </button>
+          <button id="reviveBtn" class="btn-revive" type="button">
+            <span>▶</span>
+            <span data-i18n="watchAdRevive">看广告复活 · 清走 4 盒</span>
+          </button>
+          <button id="gameOverRankBtn" class="btn-rank" type="button">
+            <span>★</span>
+            <span data-i18n="viewRank">查看排行榜</span>
+          </button>
+          <button id="playAgainBtn" class="btn-primary" type="button" data-i18n="playAgain">再来一局</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Clear Modal -->
+    <div id="levelClearModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="levelClearTitle">
+      <div class="modal-card modal-card--level">
+        <div class="modal-ribbon" data-i18n="stageClearBadge">营业达标!</div>
+        <h2 id="levelClearTitle" class="modal-title">第 1 关通关!</h2>
+
+        <div class="modal-scores">
+          <div class="modal-stat">
+            <div class="modal-stat-label" data-i18n="totalScore">当前营业额</div>
+            <div id="lcTotalScore" class="modal-stat-val">0</div>
+          </div>
+          <div class="modal-stat">
+            <div class="modal-stat-label" data-i18n="nextGoal">下关目标</div>
+            <div id="lcNextGoal" class="modal-stat-val">6 盒</div>
+          </div>
+        </div>
+
+        <div id="lcUnlockBox" class="unlock-box hidden">
+          <canvas id="lcUnlockCanvas" width="96" height="96"></canvas>
+          <div class="unlock-meta">
+            <span class="unlock-tag" data-i18n="newDrinkTag">解锁新品果茶!</span>
+            <strong id="lcUnlockName" class="unlock-name">杨枝甘露</strong>
+          </div>
+        </div>
+
+        <div id="lcDiffNote" class="level-diff-box">
+          <strong id="lcDiffTitle">第 2 关预览</strong>
+          <span id="lcDiffDesc">道具免费次数已补满 · 复活次数已刷新</span>
+        </div>
+
+        <div class="modal-actions">
+          <button id="nextLevelBtn" class="btn-primary" type="button">进入第 2 关 ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-10 Leaderboard Modal -->
+    <div id="rankModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rankModalTitle">
+      <div class="modal-card modal-card--rank">
+        <div class="modal-ribbon">TOP 10</div>
+        <h2 id="rankModalTitle" class="modal-title" data-i18n="rankTitle">果园茶铺排行榜</h2>
+        <p class="rank-sub" data-i18n="rankSub">按营业额排名 · 同分时用时更短者优先</p>
+
+        <div class="rank-table-wrap">
+          <div class="rank-header">
+            <span>#</span>
+            <span data-i18n="score">营业额</span>
+            <span data-i18n="lvCol">关卡</span>
+            <span data-i18n="time">用时</span>
+            <span data-i18n="dateCol">日期</span>
+          </div>
+          <div id="rankList" class="rank-list"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="closeRankBtn" class="btn-primary" type="button" data-i18n="close">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastBanner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

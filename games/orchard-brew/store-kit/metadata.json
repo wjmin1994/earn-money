@@ -1,0 +1,42 @@
+{
+  "title": "Orchard Brew",
+  "titleZh": "果园茶铺",
+  "tagline": "Drag 6-cup fruit tea trays, chain automatic flying-cup merges, and serve Rush VIP orders!",
+  "shortDescription": "A sunlit, tactile fruit-tea sorting & packing puzzle. Drag 6-cup trays onto the wooden café bar, preview live merge arcs before dropping, chain automatic flying-cup 6-packs, trigger Happy Hour 2× Fever, shatter orchard crates on Golden Coasters, and master the Level 6+ conveyor belt!",
+  "longDescription": "Welcome to Orchard Brew — a cozy yet strategic fruit-tea bar puzzle built for quick one-more-round sessions.\n\nPlace 6-cup kraft carrier trays from your 3-slot dock onto an open coaster on the bar. Whenever two orthogonally adjacent trays share a flavor, matching fruit-tea cups automatically leap across in smooth arcs until a 6-cup pack of the same flavor seals with a lid and ships out!\n\nKey Features:\n- Live Merge Preview: Hover any open coaster to preview dashed cup-flight arcs and pulsing 6/6 PACK alerts before committing.\n- Happy Hour Fever: Chain combos to charge the Fever bar for 3 turns of 2× points plus a golden shooting star that blasts crates on every pack.\n- 5-Step Rush VIP Orders: Complete timed VIP orders within 5 moves for 3× points and a free +1 booster.\n- Strategic Hold Slot & Boosters: Stash or swap trays in the Hold slot, or use Quick Pack, Tray Swap, and Fresh Batch to rescue tight boards.\n- Escalating Café Mechanics: Unlock wooden & frosted crates, Golden Coasters (2× points + 3×3 crate shockwave), and a rotating Conveyor Belt row from Level 6 onward.",
+  "controls": "Drag and drop (or click a tray, then tap an open coaster) to place fruit-tea carriers onto the bar. Hover before dropping to preview merges. Orthogonally adjacent matching flavors merge automatically; fill 6 of the same flavor to seal & serve. Keyboard shortcuts: 1 / 2 / 3 select dock trays, 4 or H selects the Hold slot, P or Esc pauses, M toggles music.",
+  "category": "Puzzle",
+  "secondaryCategory": "Casual",
+  "tags": [
+    "puzzle",
+    "sorting",
+    "merge",
+    "cozy",
+    "casual",
+    "cafe",
+    "food",
+    "fruit",
+    "strategy",
+    "2d",
+    "html5",
+    "mobile-friendly",
+    "singleplayer"
+  ],
+  "crazygames": {
+    "orientation": "landscape-and-portrait",
+    "mobileCompatible": true,
+    "sdkVersion": "v3",
+    "assets": {
+      "buildZip": "../releases/orchard-brew-crazygames.zip",
+      "cover16x9": "cover-16x9.jpg",
+      "cover2x3": "cover-2x3.jpg",
+      "icon1x1": "icon-1x1.jpg",
+      "video16x9": "preview-16x9.mp4",
+      "video2x3": "preview-2x3.mp4"
+    }
+  },
+  "recommendedViewport": {
+    "width": 1080,
+    "height": 680
+  }
+}

@@ -26,6 +26,8 @@ export class PlatformSDK {
 
     this.initialized = false;
     this.adActive = false;
+    this.adsBlocked = false;
+    this.adsDisabled = false;
     this.lastMidgameAt = 0;
     this.midgameCooldownMs = options.midgameCooldownMs ?? 90000;
     this._gdRewardResolve = null;
@@ -71,9 +73,22 @@ export class PlatformSDK {
   async _initCrazyGames() {
     try {
       const sdk = window.CrazyGames?.SDK;
-      if (!sdk) return;
+      if (!sdk) {
+        this.adsDisabled = true;
+        return;
+      }
       if (typeof sdk.init === 'function') {
         await sdk.init();
+      }
+      if (sdk.environment === 'disabled') {
+        this.adsDisabled = true;
+      }
+      if (typeof sdk.ad?.hasAdblock === 'function') {
+        try {
+          this.adsBlocked = Boolean(await sdk.ad.hasAdblock());
+        } catch {
+          // Ignore adblock probe errors
+        }
       }
       if (sdk.game?.settings?.muteAudio) {
         this.onMute();
@@ -83,8 +98,15 @@ export class PlatformSDK {
         else this.onUnmute();
       });
     } catch {
-      // Safe fallback outside CrazyGames environment
+      this.adsDisabled = true;
     }
+  }
+
+  isRewardedAdAvailable() {
+    if (this.platform === 'crazygames') {
+      return this._isCrazyGamesReady() && !this.adsBlocked && !this.adsDisabled;
+    }
+    return true;
   }
 
   _initGameDistribution() {
@@ -229,11 +251,15 @@ export class PlatformSDK {
               this.onResume();
               resolve({ rewarded: true });
             },
-            adError: () => {
+            adError: (err) => {
               this.adActive = false;
               this.onUnmute();
               this.onResume();
-              resolve({ rewarded: false });
+              const code = typeof err === 'string' ? err : err?.code || '';
+              if (code === 'adblock' || code === 'disabled') {
+                this.adsBlocked = true;
+              }
+              resolve({ rewarded: false, reason: code || 'error' });
             },
           });
         } catch {
